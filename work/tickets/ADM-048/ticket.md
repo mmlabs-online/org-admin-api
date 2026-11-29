@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BACKLOG |
+| State | PLANNING |
 | Priority | P2 |
 | Size | S |
 | Areas | api, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-11-29 |
-| Claimed by | — |
+| Claimed by | claude@2026-11-29T12:40Z |
 | PR | — |
 
 ## Goal
@@ -48,5 +48,6 @@ An unexpected server error answers 500 in the one error shape `{"error": {"code"
 - Manual: none.
 
 ## Notes / answers from Ming
+- 2026-11-29 (Ming): started `/run-batch ADM-047 ADM-048 --auto-merge` right after the ticket summary asked to confirm v1 scope — taken as scope confirmed (recorded again at the approval round).
 
 ## Handoff
