@@ -95,8 +95,8 @@ Ticket IDs: `USR-XX` for users, identity and authorization (mmlabs Identity, spe
 | ADM-028 | Bug reports: data model and text submit from apps (cookie class) | MERGED | P2 | db, api, auth, security | 0 | 2026-11-19 |
 | ADM-029 | Bug reports: staff list, detail, mark done and reopen | MERGED | P2 | api, auth, db | 0 | 2026-11-20 |
 | ADM-030 | Bug reports: image attachments (upload from apps, download for staff) | MERGED | P2 | api, security | 0 | 2026-11-20 |
-| ADM-030b | Bug reports: wire the attachment sweep to the attachment table | PLANNING | P1 | db, security | 0 | 2026-11-30 |
-| ADM-031 | Bug reports: retention purge | PLANNING | P1 | db, security | 0 | 2026-11-30 |
+| ADM-030b | Bug reports: wire the attachment sweep to the attachment table | BLOCKED | P1 | db, security | 0 | 2026-11-30 |
+| ADM-031 | Bug reports: retention purge | BLOCKED | P1 | db, security | 0 | 2026-11-30 |
 | ADM-032 | Bug reports: guide for app teams | PLANNING | P1 | api | 0 | 2026-11-30 |
 | ADM-049 | Bug reports: staff delete of a report or an attachment | BACKLOG | P1 | api, db, security | 0 | 2026-11-30 |
 | ADM-050 | Bug reports: reporter "my reports" view | BACKLOG | P1 | api, auth, security | 0 | 2026-11-30 |
