@@ -38,6 +38,8 @@ Bug-report data does not grow forever and screenshots (PII) are not kept longer 
 
 ## Notes / answers from Ming
 - 2026-11-30 (Ming, chat): bug-report tickets prioritised; P3 → P1.
+- Plan approved (2026-11-30, batch 2026-11-30-1). Ming, chat: "duyệt hết; câu 1–10 theo mặc định".
+- 2026-11-30: Batch questions 4-7, all by default: (Q1) separate `bug-reports-purge [--apply]`, `cleanup` unchanged; (Q2) no code guard, runbook warning plus a `debt` follow-up; (Q3) accept the sweep refusal when only orphans are left, run the sweep before the purge; run in the API container as ADM-030b A4. The plan already assumes these defaults, so no re-plan is needed: read its `Status: BLOCKED` as READY. Build only after the ADM-030b PR is merged.
 
 ## Handoff
 
