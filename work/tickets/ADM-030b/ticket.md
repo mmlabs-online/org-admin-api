@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | S |
 | Areas | db, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-11-20 |
-| Claimed by | claude@2026-11-30T08:23Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -38,3 +38,9 @@
 - 2026-11-30 (Ming, chat): bug-report tickets prioritised; P3 → P1.
 
 ## Handoff
+
+### 2026-11-30 — claude — BLOCKED
+- Agent calls: 3, tokens ~261k total (database-optimizer 31k, security-architect 97k, planner opus 132k).
+- Done: consult notes and plan.md (Status BLOCKED on Q1-Q3, each with a default); predicted tier medium.
+- In progress / next: Ming answers Q1-Q3 and approves the plan in batch 2026-11-30-1; then `/run-batch --resume` in an environment with make, uv, Postgres and gh (this machine has none).
+- Gotchas: A4 (where the sweep runs in production) needs Ming's confirmation; ADM-031 builds only after this PR is merged.
