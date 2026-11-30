@@ -501,6 +501,7 @@ async def test_audit_failure_blocks_token(
 
     monkeypatch.setattr(AuditLogger, "record", boom)
     async with make_strict_client() as client:
-        with pytest.raises(RuntimeError):
-            await client.post(TOKEN, json=body, headers=headers)
+        resp = await client.post(TOKEN, json=body, headers=headers)
+    assert resp.status_code == 500
+    assert resp.json()["error"]["code"] == "internal_error"
     assert await _rows(db_session, org_id) == []

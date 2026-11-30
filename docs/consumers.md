@@ -91,7 +91,7 @@ the `admin` app's origins (set with `set-admin-origins`).
   `no-store`: keep it in memory only. Fetch on session start, after each `/auth/token` call and
   after any 403, not on every navigation.
 - 401/403/404/409/422 envelopes are readable; `Retry-After`, `ETag` and `X-Request-ID` are
-  exposed. A 500 is not readable cross-origin. Responses carry `Cache-Control: no-store`.
+  exposed. 500 `internal_error` envelopes are readable too; quote `X-Request-ID` to support. Responses carry `Cache-Control: no-store`.
 - **Optimistic concurrency (ADM-024).** GET, PATCH and POST 201 of an organization or an
   entitlement return a strong `ETag` (`"<microseconds since epoch of updated_at>"`). Send it back as
   `If-Match` on PATCH (optional; `*` = any): a stale, weak or malformed value gives 412
@@ -163,6 +163,7 @@ const resp = await fetch("https://api.mmlabs.online/api/v1/auth/token", {
 | 403 `org_access_denied` | `org_id` given but the user holds no role of this app in that org, or the org is unknown or suspended (one answer for all three). Re-list the user's orgs. |
 | 422 `validation_error` / `org_not_supported` | Bug: bad body, or `org_id` sent to an app with `org_mode = none`. |
 | 429 `rate_limited` | Back off for `Retry-After` seconds. |
+| 500 `internal_error` | Unexpected server error; retry only idempotent calls; quote `X-Request-ID`. |
 
 ## Organizations (`org_mode = required` apps, USR-06a)
 
@@ -391,6 +392,7 @@ still a 200. A refund after a settle credits the settled amount.
 | 409 | `usage_limit_exceeded`, `idempotency_key_reused`, `usage_event_state_conflict`, `usage_adjust_window_closed` | over the limit; key reuse; settle after a refund; window closed |
 | 422 | `validation_error` | bad body, zero or negative amount, amount above the maximum |
 | 429 | `rate_limited` | honour `Retry-After` |
+| 500 | `internal_error` | unexpected server error; retry only idempotent calls (usage calls: once, same `idempotency_key`); quote `X-Request-ID` |
 
 Failure policy: fail closed by default. An app may apply a grace (allow the action unmetered) only
 on transport errors, timeouts and 5xx, never on 401, 403, 409, 422 or 429 (ADR-0022 §6; the grace

@@ -4,6 +4,10 @@ Services raise `AppError` subclasses; the handlers below turn them into
 `{"error": {"code": ..., "message": ..., "details": ...}}` responses.
 """
 
+import logging
+import os
+import re
+import traceback
 from datetime import datetime
 from http import HTTPStatus
 from typing import Any
@@ -13,10 +17,14 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.etag import version_etag
+
+logger = logging.getLogger(__name__)
 
 
 class AppError(Exception):
@@ -172,7 +180,8 @@ class ErrorBody(BaseModel):
         description=(
             "Machine-readable code, e.g. validation_error, unprocessable, not_found, conflict,"
             " unauthorized, permission_denied, precondition_failed, length_required,"
-            " payload_too_large, unsupported_media_type, rate_limited, service_unavailable."
+            " payload_too_large, unsupported_media_type, rate_limited, service_unavailable,"
+            " internal_error."
         )
     )
     message: str
@@ -232,6 +241,7 @@ _HTTP_CODES = {
     413: "payload_too_large",
     415: "unsupported_media_type",
     429: "rate_limited",
+    500: "internal_error",
     503: "service_unavailable",
 }
 
@@ -252,6 +262,101 @@ async def _http_exception_handler(_: Request, exc: Exception) -> Response:
         content=_envelope(_HTTP_CODES.get(status_code, "http_error"), message, None),
         headers=exc.headers,
     )
+
+
+INTERNAL_ERROR_MESSAGE = "Internal Server Error"
+
+_SQLSTATE_RE = re.compile(r"^[0-9A-Z]{5}$")
+_CONSTRAINT_RE = re.compile(r"^[A-Za-z0-9_]{1,63}$")
+
+
+def _exception_chain(exc: BaseException) -> list[BaseException]:
+    chain: list[BaseException] = []
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen and len(chain) < 8:
+        seen.add(id(current))
+        chain.append(current)
+        orig = current.orig if isinstance(current, DBAPIError) else None
+        if isinstance(orig, BaseException):
+            current = orig  # the driver error; its own `__cause__` holds constraint details
+        elif current.__cause__ is not None:
+            current = current.__cause__
+        elif not current.__suppress_context__:
+            current = current.__context__
+        else:
+            current = None
+    return chain[:8]
+
+
+def _db_fields(exc: BaseException) -> tuple[str | None, str | None]:
+    sqlstate: str | None = None
+    constraint: str | None = None
+    for item in _exception_chain(exc):
+        value = getattr(item, "sqlstate", None)
+        if sqlstate is None and isinstance(value, str) and _SQLSTATE_RE.match(value):
+            sqlstate = value
+        name = getattr(item, "constraint_name", None)
+        if constraint is None and isinstance(name, str) and _CONSTRAINT_RE.match(name):
+            constraint = name
+    return sqlstate, constraint
+
+
+def _frames(exc: BaseException) -> str:
+    """`file:line in function` only: no source text, locals or message (they may hold input)."""
+    frames = traceback.extract_tb(exc.__traceback__)[-30:]
+    return " | ".join(f"{os.path.basename(f.filename)}:{f.lineno} in {f.name}" for f in frames)
+
+
+def _log_unhandled(scope: Scope, exc: Exception) -> None:
+    """One line, never `str(exc)`, SQL, parameters, query string, headers or body (R5, R11)."""
+    sqlstate, constraint = _db_fields(exc)
+    logger.error(
+        "unhandled_exception request_id=%s method=%s route=%s exc_type=%s chain=%s"
+        " sqlstate=%s constraint=%s frames=%s",
+        scope.get("state", {}).get("request_id", "-"),
+        scope.get("method", "-"),
+        getattr(scope.get("route"), "path_format", None) or "-",
+        type(exc).__qualname__,
+        "<".join(type(e).__qualname__ for e in _exception_chain(exc)),
+        sqlstate or "-",
+        constraint or "-",
+        _frames(exc),
+    )
+
+
+class UnhandledErrorMiddleware:
+    """Innermost middleware: an unexpected exception becomes the R6 500 envelope (ADM-048).
+
+    Sits inside CORS and the request id so the 500 carries both. Catches `Exception` only
+    (`CancelledError` passes); an error after the response started is re-raised.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = False
+
+        async def _send(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, _send)
+        except Exception as exc:
+            _log_unhandled(scope, exc)
+            if started:
+                raise
+            response = JSONResponse(
+                status_code=500, content=_envelope("internal_error", INTERNAL_ERROR_MESSAGE)
+            )
+            await response(scope, receive, send)
 
 
 def register_error_handlers(app: FastAPI) -> None:

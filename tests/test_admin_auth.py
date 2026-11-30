@@ -352,8 +352,9 @@ async def test_session_lookup_error_is_not_allowed(
         raise RuntimeError("db down")
 
     monkeypatch.setattr(SessionRepository, "is_account_active", boom)
-    with pytest.raises(RuntimeError):
-        await client.get(ORGS, headers=bearer(mint(staff)))
+    resp = await client.get(ORGS, headers=bearer(mint(staff)))
+    assert resp.status_code == 500
+    assert resp.json()["error"]["code"] == "internal_error"
 
 
 async def test_session_denials_logged(
