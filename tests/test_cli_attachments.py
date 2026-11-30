@@ -1,10 +1,14 @@
 """`attachments-sweep` and `attachments-init-root` CLI (ADM-027): fixed output, no Drive ids."""
 
+import logging
 import uuid
-from collections.abc import Collection, Sequence
+from collections.abc import AsyncIterator, Collection, Mapping, Sequence
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cli import (
     ATTACHMENTS_SWEEP_USAGE,
@@ -13,6 +17,7 @@ from app.cli import (
     EXIT_USAGE,
     MSG_ATTACHMENTS_NOT_CONFIGURED,
     MSG_NO_TTY,
+    MSG_SWEEP_CHECK_FAILED,
     amain,
 )
 from app.core.config import Settings
@@ -32,11 +37,13 @@ YOUNG = datetime.now(UTC) - timedelta(hours=1)
 
 
 class Checker:
-    def __init__(self, referenced: set[uuid.UUID]) -> None:
-        self._referenced = referenced
+    """`live` maps Drive file id -> attachment id of the rows that are not marked deleted."""
 
-    async def referenced(self, attachment_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
-        return self._referenced & set(attachment_ids)
+    def __init__(self, live: Mapping[str, uuid.UUID]) -> None:
+        self._live = live
+
+    async def live_files(self, file_ids: Collection[str]) -> dict[str, uuid.UUID]:
+        return {f: a for f, a in self._live.items() if f in set(file_ids)}
 
 
 class FakeTty:
@@ -67,13 +74,14 @@ def fake() -> FakeDrive:
     return FakeDrive()
 
 
-def _seed(fake: FakeDrive) -> tuple[uuid.UUID, uuid.UUID, str, str]:
+def _seed(fake: FakeDrive) -> tuple[uuid.UUID, dict[str, uuid.UUID], str, str]:
+    """An orphan, one tracked aged file (returned as the checker's `live` map) and a young file."""
     folder = fake.add_folder("ricotdin")
     orphan, referenced = uuid.uuid4(), uuid.uuid4()
     o = fake.add_file(parent=folder, attachment_id=orphan, created=OLD)
-    fake.add_file(parent=folder, attachment_id=referenced, created=OLD)
+    ref_file = fake.add_file(parent=folder, attachment_id=referenced, created=OLD)
     fake.add_file(parent=folder, attachment_id=uuid.uuid4(), created=YOUNG)
-    return orphan, referenced, o, folder
+    return orphan, {ref_file: referenced}, o, folder
 
 
 def _assert_no_ids(fake: FakeDrive, text: str) -> None:
@@ -95,11 +103,11 @@ async def _run(
 async def test_sweep_dry_run_lists_and_deletes_nothing(
     fake: FakeDrive, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    orphan, referenced, _, _ = _seed(fake)
-    assert await _run(["attachments-sweep"], fake, Checker({referenced})) == EXIT_OK
+    orphan, live, _, _ = _seed(fake)
+    assert await _run(["attachments-sweep"], fake, Checker(live)) == EXIT_OK
     out, err = capsys.readouterr()
     assert f"would delete attachment {orphan} app ricotdin age 100 h" in out
-    assert str(referenced) not in out
+    assert str(next(iter(live.values()))) not in out
     assert "scanned 3, skipped 0 (no ids), would delete 1 (older than 48 h)" in out
     assert out.rstrip().endswith("dry-run: nothing was deleted")
     assert fake.count("delete") == 0 and err == ""
@@ -108,26 +116,66 @@ async def test_sweep_dry_run_lists_and_deletes_nothing(
 async def test_sweep_apply_deletes_only_old_unreferenced(
     fake: FakeDrive, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    orphan, referenced, orphan_file, _ = _seed(fake)
+    orphan, live, orphan_file, _ = _seed(fake)
     before = len(fake.files)
-    assert await _run(["attachments-sweep", "--apply"], fake, Checker({referenced})) == EXIT_OK
+    assert await _run(["attachments-sweep", "--apply"], fake, Checker(live)) == EXIT_OK
     out, _ = capsys.readouterr()
     assert f"deleted attachment {orphan} app ricotdin age 100 h" in out
     assert "deleted 1 (older than 48 h)" in out
     assert orphan_file not in fake.files and len(fake.files) == before - 1
 
 
-async def test_sweep_apply_refuses_without_reference_checker(
-    fake: FakeDrive, capsys: pytest.CaptureFixture[str]
+def _failing_scope() -> AbstractAsyncContextManager[AsyncSession]:
+    @asynccontextmanager
+    async def _s() -> AsyncIterator[AsyncSession]:
+        raise OperationalError(
+            "SELECT drive_file_id FROM bug_report_attachments",
+            {},
+            Exception("postgresql://admin:secret@db/org_admin"),
+        )
+        yield  # pragma: no cover
+
+    return _s()
+
+
+@asynccontextmanager
+async def _never() -> AsyncIterator[AsyncSession]:
+    raise AssertionError("session scope must not be entered")
+    yield  # pragma: no cover
+
+
+@pytest.mark.parametrize("apply", [False, True])
+async def test_sweep_db_unreachable_refuses(
+    fake: FakeDrive, capsys: pytest.CaptureFixture[str], apply: bool
 ) -> None:
     _seed(fake)
-    assert await _run(["attachments-sweep", "--apply"], fake, None) == EXIT_FAILURE
-    _, err = capsys.readouterr()
-    assert "--apply refused" in err
+    argv = ["attachments-sweep", *(["--apply"] if apply else [])]
+    code = await amain(
+        argv,
+        settings=drive_settings(),
+        session_scope=_failing_scope,
+        drive_transport=fake.transport,
+    )
+    out, err = capsys.readouterr()
+    assert code == EXIT_FAILURE and err.strip() == MSG_SWEEP_CHECK_FAILED
+    for leak in ("postgresql", "secret", "SELECT", "Traceback"):
+        assert leak not in out + err
     assert fake.count("delete") == 0
-    # A dry run without a checker works and says so.
-    assert await _run(["attachments-sweep"], fake, None) == EXIT_OK
-    assert "references not checked" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "argv", [["attachments-sweep", "--grace-hours", "23"], ["attachments-sweep", "--bogus"]]
+)
+async def test_sweep_usage_and_not_configured_never_open_the_db(
+    fake: FakeDrive, argv: list[str]
+) -> None:
+    assert await amain(argv, settings=drive_settings(), session_scope=_never) == EXIT_USAGE
+    code = await amain(
+        ["attachments-sweep"],
+        settings=Settings(_env_file=None),
+        session_scope=_never,  # type: ignore[call-arg]
+    )
+    assert code == EXIT_FAILURE
 
 
 async def test_sweep_not_configured(fake: FakeDrive, capsys: pytest.CaptureFixture[str]) -> None:
@@ -153,7 +201,7 @@ async def test_sweep_not_configured(fake: FakeDrive, capsys: pytest.CaptureFixtu
 async def test_sweep_grace_floor_and_usage(
     fake: FakeDrive, capsys: pytest.CaptureFixture[str], extra: list[str]
 ) -> None:
-    assert await _run(["attachments-sweep", *extra], fake, Checker(set())) == EXIT_USAGE
+    assert await _run(["attachments-sweep", *extra], fake, Checker({})) == EXIT_USAGE
     assert capsys.readouterr().err.strip() == ATTACHMENTS_SWEEP_USAGE
     assert fake.requests == []
 
@@ -161,38 +209,40 @@ async def test_sweep_grace_floor_and_usage(
 async def test_sweep_grace_hours_accepted(
     fake: FakeDrive, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    _seed(fake)
-    assert await _run(["attachments-sweep", "--grace-hours", "24"], fake, Checker(set())) == EXIT_OK
-    assert "would delete 2 (older than 24 h)" in capsys.readouterr().out
+    _, live, _, _ = _seed(fake)
+    assert await _run(["attachments-sweep", "--grace-hours", "24"], fake, Checker(live)) == EXIT_OK
+    assert "would delete 1 (older than 24 h)" in capsys.readouterr().out
 
 
 async def test_sweep_max_deletes_aborts(
     fake: FakeDrive, capsys: pytest.CaptureFixture[str]
 ) -> None:
     folder = fake.add_folder("ricotdin")
+    live = {fake.add_file(parent=folder, attachment_id=(a := uuid.uuid4()), created=OLD): a}
     for _ in range(2):
         fake.add_file(parent=folder, attachment_id=uuid.uuid4(), created=OLD)
     argv = ["attachments-sweep", "--apply", "--max-deletes", "1"]
-    assert await _run(argv, fake, Checker(set())) == EXIT_FAILURE
+    assert await _run(argv, fake, Checker(live)) == EXIT_FAILURE
     assert "more candidates than --max-deletes" in capsys.readouterr().err
     assert fake.count("delete") == 0
 
 
 async def test_sweep_output_has_no_drive_ids(
-    fake: FakeDrive, capsys: pytest.CaptureFixture[str]
+    fake: FakeDrive, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
 ) -> None:
-    _seed(fake)
-    await _run(["attachments-sweep"], fake, Checker(set()))
-    await _run(["attachments-sweep", "--apply"], fake, Checker(set()))
+    caplog.set_level(logging.DEBUG)
+    _, live, _, _ = _seed(fake)
+    await _run(["attachments-sweep"], fake, Checker(live))
+    await _run(["attachments-sweep", "--apply"], fake, Checker(live))
     fake.queue("delete", 500, 500, 500)
     folder = fake.add_folder("tudo")
     fake.add_file(parent=folder, attachment_id=uuid.uuid4(), created=OLD, app_key="tudo")
-    await _run(["attachments-sweep", "--apply"], fake, Checker(set()))
+    await _run(["attachments-sweep", "--apply"], fake, Checker(live))
     fake.queue("list", 500, 500, 500)
-    await _run(["attachments-sweep"], fake, Checker(set()))
+    await _run(["attachments-sweep"], fake, Checker(live))
     out, err = capsys.readouterr()
     assert "Drive unavailable" in err
-    _assert_no_ids(fake, out + err)
+    _assert_no_ids(fake, out + err + caplog.text)
 
 
 async def test_init_root_creates_folder_and_prints_id(

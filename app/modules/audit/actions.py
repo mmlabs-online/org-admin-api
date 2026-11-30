@@ -82,6 +82,8 @@ class AuditAction(StrEnum):
     USAGE_EVENTS_PURGED = "usage_events.purged"
     AUDIT_LOG_PURGED = "audit_log.purged"
     AUDIT_LOG_EXPORTED = "audit_log.exported"
+    ATTACHMENT_SWEEP_STARTED = "attachment_sweep.started"
+    ATTACHMENT_SWEEP_FINISHED = "attachment_sweep.finished"
     AUTH_LOGIN_SUCCEEDED = "auth.login_succeeded"
     AUTH_LOGIN_FAILED = "auth.login_failed"
     AUTH_LOGGED_OUT = "auth.logged_out"

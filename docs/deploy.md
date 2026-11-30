@@ -1100,7 +1100,7 @@ on the next deploy.
 1. Mint a new refresh token (steps 2-3 above, same client).
 2. Update `ORG_ADMIN_GOOGLE_DRIVE_REFRESH_TOKEN` in the deployment repo and redeploy.
 3. Confirm: the log shows `attachment_store=drive`, and `python -m app.cli attachments-sweep`
-   (dry run) exits 0.
+   (dry run, needs Postgres as well as Google) exits 0.
 4. Revoke the old token: Google Account → Security → Third-party access, or
    `https://oauth2.googleapis.com/revoke`.
 
@@ -1124,10 +1124,25 @@ creates are never retried, so the sweep is the consistency mechanism.
   and `dry-run: nothing was deleted`. Never prints Drive ids.
 - Candidates: files this API created (marker in `appProperties`, under its own root) that are
   older than the grace period (default 48 h, floor 24 h) and that no attachment row references.
+  A file is referenced by a row with the same Drive file id whose `file_deleted_at` is not set.
   Files with unreadable properties are skipped.
-- `--apply` **deletes permanently** (no trash). It refuses, deleting nothing, when no reference
-  checker is wired (until ADM-030 the dry run says `references not checked`), when the reference
-  check fails, or when there are more candidates than `--max-deletes` (default 100).
+- References are always checked, also on a dry run, so the command needs Postgres and Google. If
+  the database cannot be reached it exits 1 with `the reference check failed`.
+- A printed attachment id can also belong to a live row: the file is then a duplicate (same
+  attachment id, other Drive file) and the tracked image is safe.
+- A line `note: <n> files kept: their attachment id does not match the row` counts files that a
+  live row owns but whose attachment id differs; they are never deleted.
+- `--apply` **deletes permanently** (no trash). It refuses, deleting nothing, when the reference
+  check fails, when there are candidates but no listed file matches any attachment row (wrong or
+  empty database; the dry run prints a note), when the audit row cannot be written, or when there
+  are more candidates than `--max-deletes` (default 100). It writes two audit rows
+  (`attachment_sweep.started` and `.finished`, counts only).
+- **After a database restore**, run `--apply` only with `--grace-hours` at or above the hours
+  since the dump plus 24: files uploaded after the dump look like orphans and would be deleted
+  for good.
+- Never put production `GOOGLE_DRIVE_*` values into a non-production or restore-drill
+  environment.
+- Run a dry run first and compare the count with what you expect, then `--apply`.
 
 | Exit | Meaning |
 |---|---|
@@ -1135,4 +1150,7 @@ creates are never retried, so the sweep is the consistency mechanism.
 | 1 | not configured, refused, Drive or settings error; one fixed line. Files already deleted stay deleted; running again is safe |
 | 64 | usage error |
 
-Run it the same way as the other commands (the `migrate` service, see "Retention cleanup").
+Run it where both Google and Postgres are reachable: the running API container
+(`docker exec org-admin-api /app/.venv/bin/python -m app.cli attachments-sweep`). The `migrate`
+service may have no route to Google (it is only on the internal `db` network); confirm the
+network layout in the deployment repo before the first production run.
