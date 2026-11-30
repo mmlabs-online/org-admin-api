@@ -25,3 +25,9 @@ None. (The optional bug-reports mention in "Calling the identity API from the br
 ### Scope self-check
 - Could the diff be smaller? No.
 - Diff size: one docs section (+~150 lines) plus this log.
+
+## Attempt 2 (REWORK)
+
+- docs/consumers.md: fixed `attachment_upload_busy` meaning (server-wide capacity, `Retry-After: 5`; sequential advice now cites the per-user rate limit) in the bullet and the error table; fixed nit on the canvas comment ("anything but JPEG becomes PNG").
+- Checks: ruff check, ruff format --check, mypy app run (see below).
+- Out-of-plan files: none. Follow-ups: none new.

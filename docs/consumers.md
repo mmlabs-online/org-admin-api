@@ -662,8 +662,9 @@ const resp = await fetch(
 - Upload within the window after the report was created: about 15 minutes by default (server
   setting, do not hard-code it). After that, or once staff marked the report done, uploads are
   refused (403 `attachment_upload_closed`).
-- Upload sequentially. A second upload for the same user while one is running answers 429
-  `attachment_upload_busy`.
+- Upload sequentially; the per-user limit is about 10 uploads a minute. If the server is
+  handling too many uploads at once, it answers 429 `attachment_upload_busy` with
+  `Retry-After: 5`: wait, then retry.
 - Rate limits are defaults and may change (submit: 3 per minute and 10 per day per user, 10 open
   reports per user per app; upload: 10 per minute per user). Rely on `Retry-After`, not on the numbers.
 
@@ -679,7 +680,7 @@ async function stripExif(file) {
   const canvas = document.createElement("canvas");
   canvas.width = bmp.width; canvas.height = bmp.height;
   canvas.getContext("2d").drawImage(bmp, 0, 0);
-  const type = file.type === "image/jpeg" ? "image/jpeg" : "image/png"; // GIF becomes PNG
+  const type = file.type === "image/jpeg" ? "image/jpeg" : "image/png"; // anything but JPEG becomes PNG
   return new Promise((ok) => canvas.toBlob(ok, type, 0.9)); // blob.type is the new type
 }
 ```
@@ -706,7 +707,7 @@ async function stripExif(file) {
 | 422 `validation_error` | both | Bug: bad field or query. On submit also `org_not_supported`. |
 | 422 `attachment_incomplete` | upload | The body was shorter than `Content-Length` or stalled (30 s): retry once. |
 | 429 `rate_limited` | both | Wait `Retry-After` seconds, then retry. |
-| 429 `attachment_upload_busy` | upload | Another upload is running (`Retry-After: 5`): wait, then retry. |
+| 429 `attachment_upload_busy` | upload | The server is handling too many uploads right now (`Retry-After: 5`): wait, then retry. |
 | 429 `bug_report_daily_limit` / `bug_report_open_limit` | submit | Too many reports (`details.limit` for the open limit): tell the user, do not retry now. |
 | 503 `attachment_storage_unavailable` | upload | Retry only when `details.retryable` is true, after `Retry-After`. |
 
