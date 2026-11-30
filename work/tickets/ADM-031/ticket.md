@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-11-19 |
-| Claimed by | claude@2026-11-30T09:55:17Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/org-admin-api/pull/118 |
 
 ## Goal
 Bug-report data does not grow forever and screenshots (PII) are not kept longer than needed.
@@ -48,3 +48,9 @@ Bug-report data does not grow forever and screenshots (PII) are not kept longer 
 - Done: consult notes and plan.md (Status BLOCKED on Q1-Q3, each with a default); predicted tier medium, no migration.
 - In progress / next: Ming answers Q1-Q3 and approves the plan in batch 2026-11-30-1; build only after the ADM-030b PR is merged (shared `app/cli.py`, `audit/actions.py`, `docs/deploy.md`).
 - Gotchas: Q3 is answered together with ADM-030b Q2; plan line numbers predate ADM-030b; Ming steps after merge are listed in the plan.
+
+### 2026-11-30 — claude — DONE
+- Agent calls: 3, tokens ~234k total (implementer×1 sonnet 116k, reviewer×1 opus 64k, appsec-engineer×1 54k).
+- Done: built on cloud branch `claude/cool-curie-lxye91` after ADM-030b merged (#117); review PASS and appsec PASS (two 🟡, listed for Ming in the PR) on attempt 1; PR #118 opened.
+- In progress / next: Ming decides the two appsec 🟡 (exit code on locked skips; per-file audit rows), merges #118, then the deployment choice and cron.
+- Gotchas: CI lint red on main from the kit file `.github/scripts/risk_tier.py` (pre-existing). Nothing is due in production before ~90 days after the first done report with an image.
