@@ -342,6 +342,16 @@ docker compose -p org-admin-api logs -f --tail 100 org-admin-api
 docker compose -p postgres -f ~/srv/postgres/compose.yml exec postgres psql -U postgres -d org_admin
 ```
 
+**Access log (ADM-047).** The API's access log is uvicorn's `uvicorn.access` on stdout:
+`<peer ip:port> - "<METHOD> <path> HTTP/<ver>" <status>`. The peer is cloudflared
+(`--no-proxy-headers`); there is no request id, duration or body. The query string is never logged
+(`app/core/access_log.py`), so an endpoint must never take an email or secret as a path segment
+(path parameters are UUIDs, app keys and versions only). WebSockets are off (`--ws none`, no
+WebSocket routes): an upgrade request is answered as plain HTTP and logged as an access line plus
+`Unsupported upgrade request.`. Cloudflare / cloudflared still see, and may log, full URLs with
+query strings (outside this repo), so clients must not put secrets in query strings (admin-pan
+uses `POST /api/v1/users/search`, USR-28).
+
 **Roll back by hand:** revert the release PR in the deployment repo and merge the revert. The deploy
 runs the previous image (migrations are kept, see the rules above).
 

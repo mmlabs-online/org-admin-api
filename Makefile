@@ -4,7 +4,7 @@ install:        ## Install deps (incl. dev)
 	uv sync
 
 dev:            ## Run the API with auto-reload
-	uv run uvicorn app.main:app --reload
+	uv run uvicorn app.main:app --reload --ws none
 
 db-up:          ## Start local Postgres via docker compose
 	docker compose up -d db

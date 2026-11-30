@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.router import api_router
+from app.core.access_log import install_access_log_filter
 from app.core.config import Settings, get_settings
 from app.core.cors import ADMIN_POLICY, DynamicCORSMiddleware
 from app.core.errors import register_error_handlers
@@ -51,6 +52,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    install_access_log_filter()
     docs = settings.docs_enabled  # off in production unless API_DOCS_ENABLED=true (ADM-002b)
     app = FastAPI(
         title=settings.app_name,
