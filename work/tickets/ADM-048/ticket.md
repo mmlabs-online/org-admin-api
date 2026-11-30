@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P2 |
 | Size | S |
 | Areas | api, security |
@@ -59,3 +59,7 @@ An unexpected server error answers 500 in the one error shape `{"error": {"code"
 - Done: pure-ASGI `UnhandledErrorMiddleware` (app/core/errors.py), innermost in `create_app`: unhandled `Exception` → 500 `{"error":{"code":"internal_error","message":"Internal Server Error","details":null}}` with CORS and `X-Request-ID` (parity with 404); one message-free log line (request id, method, route template, type chain, validated sqlstate/constraint, frames without source); re-raise only if the response already started; CancelledError passes; rollback unchanged; docs/consumers.md and CLAUDE.md R6 updated; three existing tests moved from "exception escapes" to "500 internal_error" with their no-row checks intact. Review PASS (4614 passed; ruff/mypy/alembic clean; tier high); appsec PASS.
 - Follow-ups: `hide_parameters=True` on the runtime engine (High, Ming); safe logging for mid-stream download failures and BackgroundTasks; errors outside the middleware (RequestId, CORS origin lookup) still plain-text 500; unused `app_debug`; tighten the `or` assertion and add a disallowed-origin 500 test.
 - PR: https://github.com/mmlabs-online/org-admin-api/pull/116 (tier high). Next: Ming merges #116 (or "merge cho tôi #116"); `/run-batch --resume` closes the batch.
+
+### 2026-11-30 — merged (batch 2026-11-29-1)
+- PR [#116](https://github.com/mmlabs-online/org-admin-api/pull/116) merged by the agent at 972292e on Ming's explicit instruction ("merge cho tôi #116") — owner exception to the High-tier no-agent-merge rule, logged. CI `check` red only on the 13 known kit-lint errors (job log checked).
+
