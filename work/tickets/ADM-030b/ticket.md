@@ -36,6 +36,8 @@
 
 ## Notes / answers from Ming
 - 2026-11-30 (Ming, chat): bug-report tickets prioritised; P3 → P1.
+- Plan approved (2026-11-30, batch 2026-11-30-1). Ming, chat: "duyệt hết; câu 1–10 theo mặc định".
+- 2026-11-30: Batch questions 1-3 and 7, all by default: (Q1) match by Drive file id, a mismatch is kept and counted; (Q2) overlap guard only, plus the restore rule in the runbook; (Q3) two counts-only audit rows, `started` committed before the first delete; (A4) run in the API container, Ming confirms the network before the first production run. The plan already assumes these defaults, so no re-plan is needed: read its `Status: BLOCKED` as READY.
 
 ## Handoff
 
