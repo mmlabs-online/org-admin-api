@@ -18,6 +18,10 @@
 - `python -m app.cli usage-events-purge [--apply]` (ADM-045, OQ69): counts (dry run, the default)
   or deletes usage events older than `USAGE_EVENT_RETENTION_DAYS` (90) in batches, each with its
   `usage_events.purged` summary row; per-period totals are kept; prints counts and the cutoff only.
+- `python -m app.cli bug-reports-purge [--apply]` (ADM-031, spec §5.12): counts (dry run, the
+  default) or deletes Drive screenshots 90 days after a report was marked done (or 365 days after
+  creation) and marks their rows, then deletes reports 365 days after creation; counts-only audit
+  rows; prints counts, cutoffs and Drive error codes only. `--apply` needs Postgres and Drive.
 - `python -m app.cli attachments-sweep [--apply] [--grace-hours <24-8760>]
   [--max-deletes <1-10000>]` (ADM-027, ADR-0018): lists (dry run, the default) or permanently
   deletes Drive files this API created that no attachment references and that are older than
@@ -138,6 +142,14 @@ MSG_AUDIT_PURGE_FAILED = (
 USAGE_EVENTS_PURGE_USAGE = "usage: python -m app.cli usage-events-purge [--apply]"
 MSG_USAGE_EVENTS_PURGE_FAILED = (
     "error: usage event purge failed; batches already committed stay deleted, run again"
+)
+
+BUG_REPORTS_PURGE_USAGE = "usage: python -m app.cli bug-reports-purge [--apply]"
+MSG_BUG_REPORTS_PURGE_FAILED = (
+    "error: bug report purge failed; files already deleted stay deleted, run again"
+)
+MSG_BUG_REPORTS_PURGE_INCOMPLETE = (
+    "error: bug report purge incomplete; some files were not deleted, run again"
 )
 
 CREATE_USAGE = "usage: python -m app.cli create-account --email <email> [--join <app_key>]"
@@ -284,6 +296,14 @@ async def amain(
     reference_checker: "ReferenceChecker | None" = None,
     drive_transport: "httpx.AsyncBaseTransport | None" = None,
 ) -> int:
+    if argv[:1] == ["bug-reports-purge"]:
+        return await _bug_reports_purge(
+            argv[1:],
+            settings=settings,
+            session_scope=session_scope,
+            store=attachment_store,
+            transport=drive_transport,
+        )
     if argv[:1] == ["attachments-sweep"]:
         return await _attachments_sweep(
             argv[1:],
@@ -862,6 +882,72 @@ async def _usage_events_purge(
         # Never str(exc): DB errors carry the DSN and DETAIL lines.
         print(MSG_USAGE_EVENTS_PURGE_FAILED, file=sys.stderr)
         return EXIT_FAILURE
+
+
+async def _bug_reports_purge(
+    argv: Sequence[str],
+    *,
+    settings: "Settings | None",
+    session_scope: "SessionScope | None",
+    store: "AttachmentStore | None",
+    transport: "httpx.AsyncBaseTransport | None",
+) -> int:
+    owned: AttachmentStore | None = None
+    try:
+        from app.modules.attachments.store import build_attachment_store
+        from app.modules.bug_reports.retention import BugReportRetentionService
+
+        parser = _Parser(
+            prog="python -m app.cli bug-reports-purge", allow_abbrev=False, add_help=False
+        )
+        parser.add_argument("--apply", action="store_true")
+        apply = bool(parser.parse_args(argv).apply)
+
+        settings = _load_settings(settings)
+        if apply and store is None:
+            store = owned = build_attachment_store(settings, transport)
+        scope = session_scope or (lambda: _cli_cleanup_scope(settings))
+        async with scope() as session:
+            result = await BugReportRetentionService(session).run(store, apply=apply)
+
+        done, created = result.cutoff_done.isoformat(), result.cutoff_created.isoformat()
+        if apply:
+            print(
+                f"bug_report_attachments: deleted {result.files}, failed {result.files_failed},"
+                f" pending {result.files_pending}, skipped {result.files_skipped}"
+                f" (done before {done} or created before {created})"
+            )
+            print(
+                f"bug_reports: deleted {result.reports}, kept {result.reports_kept}"
+                f" (created before {created})"
+            )
+            if result.drive_errors:
+                codes = " ".join(f"{c}={n}" for c, n in sorted(result.drive_errors.items()))
+                print(f"drive errors: {codes}")
+            if result.incomplete:
+                print(MSG_BUG_REPORTS_PURGE_INCOMPLETE, file=sys.stderr)
+                return EXIT_FAILURE
+            return EXIT_OK
+        print(
+            f"bug_report_attachments: would delete {result.files}"
+            f" (done before {done} or created before {created})"
+        )
+        print(f"bug_reports: would delete {result.reports} (created before {created})")
+        print(MSG_CLEANUP_DRY_RUN)
+        return EXIT_OK
+    except _UsageError:
+        print(BUG_REPORTS_PURGE_USAGE, file=sys.stderr)
+        return EXIT_USAGE
+    except _Fail as fail:
+        print(fail.message, file=sys.stderr)
+        return EXIT_FAILURE
+    except Exception:
+        # Never str(exc): DB and Drive errors must not reach the terminal.
+        print(MSG_BUG_REPORTS_PURGE_FAILED, file=sys.stderr)
+        return EXIT_FAILURE
+    finally:
+        if owned is not None:
+            await owned.aclose()
 
 
 def _digits(value: str, low: int, high: int) -> int:
