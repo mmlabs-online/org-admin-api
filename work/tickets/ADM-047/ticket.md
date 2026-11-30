@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P2 |
 | Size | S |
 | Areas | security |
@@ -58,3 +58,7 @@ Keep full emails and other filter values out of our own access log: the uvicorn 
 - Done: `app/core/access_log.py` `AccessLogQueryFilter` on `uvicorn.access` (cuts `args[2]` at the first `?`, fail-closed fallback, never drops a line), idempotent `install_access_log_filter()` from `create_app()`; `--ws none` in Dockerfile, Makefile and docker-compose.yml; docs/deploy.md "Access log". Verified with real uvicorn (httptools and h11, with `--reload`). Review PASS (4602 passed; ruff/mypy/alembic clean; tier high); appsec PASS.
 - Follow-ups: root-logger handler for `app.*` INFO lines (separate High ticket); docs note on the misleading "No supported WebSocket library" warning; path-param registry check (no emails in paths); M-11 (deployment compose `command:` check).
 - PR: https://github.com/mmlabs-online/org-admin-api/pull/115 (tier high). Next: Ming merges #115 (or "merge cho tôi #115"); then `/run-batch --resume` builds ADM-048.
+
+### 2026-11-30 — merged (batch 2026-11-29-1)
+- PR [#115](https://github.com/mmlabs-online/org-admin-api/pull/115) merged by the agent at 23dcd4a on Ming's explicit instruction ("merge và /run-batch --resume", #115 being the only open batch PR) — owner exception to the High-tier no-agent-merge rule, logged. CI `check` red only on the 13 known kit-lint errors (job log checked).
+
