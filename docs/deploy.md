@@ -1051,6 +1051,52 @@ docker compose -p org-admin-api -f apps/org-admin-api/compose.yml --env-file app
 Locally: `make usage-events-purge ARGS=--apply`. Scheduling it (cron or a scheduled workflow) is
 an open owner decision.
 
+## Bug-report retention purge (ADM-031)
+
+Spec §5.12 Retention: a screenshot is deleted in Drive for good **90 days after its report was
+marked done** (`handled_at`; a reopen clears it, so the clock restarts at the next done), and a
+report is deleted **365 days after creation**, open or done, together with any remaining files.
+Rows of deleted files stay, with a deleted marker, until their report is deleted. Reports of a
+disabled reporter follow the same rules. The CLI is a **dry run by default**:
+
+```bash
+python -m app.cli bug-reports-purge          # counts only, nothing is written, no Drive call
+python -m app.cli bug-reports-purge --apply  # deletes files in Drive, marks rows, deletes reports
+```
+
+- The ages are constants (90 and 365 days), with no command-line override. `cleanup` is unchanged.
+- Dry run: `bug_report_attachments: would delete <n> (...)`, `bug_reports: would delete <n> (...)`,
+  then `dry-run: nothing was deleted`. `--apply` prints `deleted`, `failed` (Drive refused the
+  file), `pending` (not attempted: Drive off or the run stopped), `skipped` (the report was locked
+  or reopened meanwhile; not an error) and `kept` (reports past 365 days still present because a
+  file is live), plus `drive errors: <code>=<n>` when there were any. Counts and Drive error
+  codes only: no content, Drive ids, report ids or emails.
+- Per file, one short transaction: lock the report, delete the file in Drive, mark the row, write
+  a `bug_report_attachments.purged` audit row (counts only). A crash between the Drive delete and
+  the mark is healed by the next run (Drive answers 404, which counts as deleted). Each batch of
+  reports commits with a `bug_reports.purged` row. A report with a live file is never deleted.
+- The run stops its file phase at once on `auth_failed` or `not_configured`, and after 3 failures
+  in a row that are `unavailable` or `rate_limited`; the report phase still runs. Without the
+  `GOOGLE_DRIVE_*` keys, reports with no live file are still purged and the rest is `pending`.
+- Exit codes: 0 done (also a dry run); 1 a fixed error line, or `failed` + `pending` above 0
+  (running again is safe; files already deleted stay deleted); 64 usage error.
+- **Schedule: weekly, the sweep first, then the purge** (the sweep's overlap check then still has
+  live files to match). Run where both Google and Postgres are reachable, as for the sweep: the
+  running API container (`docker exec org-admin-api /app/.venv/bin/python -m app.cli
+  bug-reports-purge`). Dry run first, check the counts, then `--apply`. Nothing is due before
+  about 90 days after the first done report with an image.
+- **After a database restore**, run a dry run and compare before `--apply`: a report reopened
+  after the dump looks done and would lose its files.
+- Never use production `GOOGLE_DRIVE_*` values with a cloned database. Before changing the Google
+  account or OAuth client, decide about the old files: a Drive 404 counts as already deleted, so
+  a run against another account would mark every row deleted while the images stay in the old one.
+- Purged text can still be in database backups until they expire.
+- If a purge leaves orphan files and every live file was purged, the sweep's `--apply` refuses
+  (no overlap with a row) until a new upload is older than its grace period.
+
+The `bug-reports-purge` choice must be added to the `ops-org-admin-api` workflow in
+`mmlabs-online/deployment` (owner), and a schedule decided (open, as for `cleanup`).
+
 ## Attachments — Google Drive (ADM-027)
 
 Bug-report screenshots are stored in Google Drive (spec §5.12, ADR-0018): Drive v3 over plain
@@ -1143,6 +1189,7 @@ creates are never retried, so the sweep is the consistency mechanism.
 - Never put production `GOOGLE_DRIVE_*` values into a non-production or restore-drill
   environment.
 - Run a dry run first and compare the count with what you expect, then `--apply`.
+- Run it before `bug-reports-purge` (see its section), so purged files are not left as orphans.
 
 | Exit | Meaning |
 |---|---|

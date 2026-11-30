@@ -84,6 +84,8 @@ class AuditAction(StrEnum):
     AUDIT_LOG_EXPORTED = "audit_log.exported"
     ATTACHMENT_SWEEP_STARTED = "attachment_sweep.started"
     ATTACHMENT_SWEEP_FINISHED = "attachment_sweep.finished"
+    BUG_REPORT_ATTACHMENTS_PURGED = "bug_report_attachments.purged"
+    BUG_REPORTS_PURGED = "bug_reports.purged"
     AUTH_LOGIN_SUCCEEDED = "auth.login_succeeded"
     AUTH_LOGIN_FAILED = "auth.login_failed"
     AUTH_LOGGED_OUT = "auth.logged_out"

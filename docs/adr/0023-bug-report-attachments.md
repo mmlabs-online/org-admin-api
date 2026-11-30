@@ -83,3 +83,7 @@ ticket (ADM-030b): until then `attachments-sweep --apply` stays refused (fail-cl
 ## Consequences
 - Slice 2 (ADM-030b) wires the sweep to these rows. ADM-031 sets `file_deleted_at` and deletes
   the Drive files on retention purge.
+- 2026-11-30 (ADM-031): the purge deletes the Drive file first and marks the row second, with the
+  report locked (FOR NO KEY UPDATE, the lock a reopen takes) across the call; a report is deleted
+  only when none of its rows is live, so a report never outlives its file row. A crash in between
+  leaves the row live and the next run's Drive 404 marks it.
