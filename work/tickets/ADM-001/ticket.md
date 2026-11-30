@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P1 |
 | Areas | architecture, db |
 | Attempts | 1 |
@@ -24,3 +24,4 @@ Bootstrap the service: FastAPI app, async SQLAlchemy + Alembic on PostgreSQL, er
 
 ## Notes / answers from owner
 Done during repo bootstrap, before the ticket loop existed (no plan/review files).
+- 2026-11-30 (Ming, chat): close as MERGED (bootstrap commit, no PR).

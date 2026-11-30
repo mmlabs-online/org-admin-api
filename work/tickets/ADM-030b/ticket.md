@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | State | BACKLOG |
-| Priority | P3 |
+| Priority | P1 |
 | Size | S |
 | Areas | db, security |
 | Gate | plan-approval |
@@ -35,5 +35,6 @@
 - [ ] No Drive ids in CLI output or logs.
 
 ## Notes / answers from Ming
+- 2026-11-30 (Ming, chat): bug-report tickets prioritised; P3 → P1.
 
 ## Handoff

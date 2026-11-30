@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | State | BACKLOG |
-| Priority | P3 |
+| Priority | P1 |
 | Size | S |
 | Areas | db, security |
 | Gate | plan-approval |
@@ -37,5 +37,6 @@ Bug-report data does not grow forever and screenshots (PII) are not kept longer 
 - CLI tests with backdated rows and the fake Drive.
 
 ## Notes / answers from Ming
+- 2026-11-30 (Ming, chat): bug-report tickets prioritised; P3 → P1.
 
 ## Handoff

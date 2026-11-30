@@ -10,7 +10,7 @@ Ticket IDs: `USR-XX` for users, identity and authorization (mmlabs Identity, spe
 | ID | Title | State | Priority | Areas | Attempts | Updated |
 |---|---|---|---|---|---|---|
 | USR-13 | Allow 12-hour access tokens (ADR-0005 amendment) | MERGED | P1 | architecture, auth, security | 0 | 2026-11-17 |
-| ADM-001 | Scaffold FastAPI + PostgreSQL service, tooling and CI | DONE | P1 | architecture, db | 1 | 2026-11-10 |
+| ADM-001 | Scaffold FastAPI + PostgreSQL service, tooling and CI | MERGED | P1 | architecture, db | 1 | 2026-11-30 |
 | ADM-007 | Release and deploy pipeline to api.mmlabs.online | IN_PROGRESS | P1 | architecture, security | 0 | 2026-11-10 |
 | USR-01 | Users, passwords (Argon2id) and sign-up with Turnstile | MERGED | P1 | architecture, db, api, auth, security | 1 | 2026-11-11 |
 | USR-01b | Staff user management endpoints (list, get, enable/disable) | MERGED | P1 | api, security | 1 | 2026-11-11 |
@@ -95,9 +95,19 @@ Ticket IDs: `USR-XX` for users, identity and authorization (mmlabs Identity, spe
 | ADM-028 | Bug reports: data model and text submit from apps (cookie class) | MERGED | P2 | db, api, auth, security | 0 | 2026-11-19 |
 | ADM-029 | Bug reports: staff list, detail, mark done and reopen | MERGED | P2 | api, auth, db | 0 | 2026-11-20 |
 | ADM-030 | Bug reports: image attachments (upload from apps, download for staff) | MERGED | P2 | api, security | 0 | 2026-11-20 |
-| ADM-030b | Bug reports: wire the attachment sweep to the attachment table | BACKLOG | P3 | db, security | 0 | 2026-11-20 |
-| ADM-031 | Bug reports: retention purge | BACKLOG | P3 | db, security | 0 | 2026-11-19 |
-| ADM-032 | Bug reports: guide for app teams | BACKLOG | P3 | api | 0 | 2026-11-19 |
+| ADM-030b | Bug reports: wire the attachment sweep to the attachment table | BACKLOG | P1 | db, security | 0 | 2026-11-30 |
+| ADM-031 | Bug reports: retention purge | BACKLOG | P1 | db, security | 0 | 2026-11-30 |
+| ADM-032 | Bug reports: guide for app teams | BACKLOG | P1 | api | 0 | 2026-11-30 |
+| ADM-049 | Bug reports: staff delete of a report or an attachment | BACKLOG | P1 | api, db, security | 0 | 2026-11-30 |
+| ADM-050 | Bug reports: reporter "my reports" view | BACKLOG | P1 | api, auth, security | 0 | 2026-11-30 |
+| ADM-051 | Bug reports: open-report counts on the dashboard and the Apps screen | BACKLOG | P1 | api, db | 0 | 2026-11-30 |
+| USR-41 | Check the failed-auth limit before app-credential authentication | BACKLOG | P1 | auth, security | 0 | 2026-11-30 |
+| ADM-057 | `hide_parameters=True` on the runtime database engine | BACKLOG | P1 | db, security | 0 | 2026-11-30 |
+| ADM-058 | Keep app loggers enabled when Alembic loads its config | BACKLOG | P1 | db, security | 0 | 2026-11-30 |
+| ADM-052 | Bug reports: email the reporter when a report is done | BACKLOG | P1 | api, db, security | 0 | 2026-11-30 |
+| ADM-053 | Bug reports: staff alerts on new reports | BACKLOG | P1 | api, security | 0 | 2026-11-30 |
+| ADM-054 | Bug reports: Drive resumable upload client for video | BACKLOG | P1 | architecture, security | 0 | 2026-11-30 |
+| ADM-055 | Bug reports: video attachments (upload and staff download) | BACKLOG | P1 | api, db, security | 0 | 2026-11-30 |
 | ADM-033 | Release log: data model and staff read (list, detail, live version, delete) | MERGED | P2 | db, api | 0 | 2026-11-20 |
 | ADM-034 | Release log: scoped app credentials and the app's release write | MERGED | P2 | db, api, auth, security | 1 | 2026-11-20 |
 | ADM-035 | Deployer credential: data model and staff issue, list, revoke | MERGED | P2 | db, auth, security | 1 | 2026-11-20 |
@@ -119,6 +129,13 @@ Ticket IDs: `USR-XX` for users, identity and authorization (mmlabs Identity, spe
 | ADM-046 | Usage fail-open grace and late reconciliation | BACKLOG | P3 | api, db | 0 | 2026-11-20 |
 | ADM-047 | Strip query strings from the access log | MERGED | P2 | security | 1 | 2026-11-29 |
 | ADM-048 | Catch-all exception handler returning the R6 envelope | MERGED | P2 | api, security | 1 | 2026-11-30 |
+| ADM-056 | Root log handler for `app.*` INFO lines | BACKLOG | P2 | security | 0 | 2026-11-30 |
+| USR-42 | Purge stale sessions, login failures and invitations | BACKLOG | P2 | auth, security, db | 0 | 2026-11-30 |
+| ADM-059 | Per-run test database | BACKLOG | P2 | db | 0 | 2026-11-30 |
+| ADM-060 | Audit log filter by `request_id` | BACKLOG | P3 | api, db | 0 | 2026-11-30 |
+| ADM-061 | Global request body size cap (413) | BACKLOG | P3 | api, security | 0 | 2026-11-30 |
+| ADM-062 | Small cleanups: `app_debug`, `sort_clauses`, release 201 in OpenAPI | BACKLOG | P3 | api | 0 | 2026-11-30 |
+| USR-43 | Expose `X-Request-ID` in identity CORS | BACKLOG | P3 | api, auth, security | 0 | 2026-11-30 |
 
 Order of work (dependencies; reprioritised 2026-11-12 by the owner for the ricotdin integration path): USR-01 → USR-01b → USR-02 → USR-02b → USR-02d → USR-02e → ADM-011 → USR-02c → USR-02f → USR-03 → USR-03f → USR-03c → USR-03e → USR-04 → USR-04c → USR-07 → USR-04b → USR-03b → ADM-002 → ADM-002c → ADM-002b → ADM-004 → ADM-004b → ADM-004c → ADM-002e → ADM-012 → USR-08 → ADM-013 → ADM-014 → USR-11 → USR-12 → USR-06 → USR-06b → USR-06c → USR-05 → USR-05b. admin-pan requests (2026-11-17): USR-16 → USR-17 → ADM-020 → USR-18 → ADM-021 → ADM-023 → ADM-025 → ADM-022 → ADM-024 → USR-19 → USR-20 → USR-21 → USR-22. admin-pan requests (2026-11-19): USR-23 → USR-24 → USR-25 → USR-26 → USR-27 → USR-28 → ADM-026.
 Hard dependencies: USR-01b ← USR-01 · USR-02 ← USR-01 · USR-02b ← USR-02 · USR-02d ← USR-02b · USR-02e ← USR-02d · USR-02c ← USR-02, USR-02b, USR-02d · USR-02f ← USR-02c · USR-03 ← USR-01, USR-02 · USR-03f ← USR-03 · USR-03c ← USR-03, USR-03f, USR-02 · USR-03e ← USR-03, USR-02 · USR-03b ← USR-03, USR-03c, USR-03e · ADM-002 ← USR-02, USR-02b, USR-02c, USR-02d, USR-02f, USR-02e, USR-03, USR-03c, USR-03e · ADM-002b ← ADM-002 · ADM-002c ← ADM-002 · ADM-002d ← ADM-002b · ADM-002e ← ADM-002d · ADM-012 ← ADM-002, ADM-002c, USR-03e · ADM-013 ← ADM-002, USR-03b · ADM-014 ← ADM-002e · USR-11 ← ADM-002, ADM-013 · USR-12 ← ADM-002d, USR-04 · ADM-015 ← ADM-004b, ADM-012 · ADM-016 ← USR-02c, ADM-012 · USR-10 ← USR-03, ADM-002b, ADM-004b, ADM-012 · ADM-017 ← ADM-012, ADM-004b · ADM-004 ← ADM-002 · ADM-004b ← ADM-004 · ADM-004c ← ADM-004b · ADM-004d ← ADM-004c · USR-04 ← USR-01, USR-03, USR-03c · USR-07 ← USR-02, USR-02f · USR-04c ← USR-04 · USR-04b ← USR-04, USR-04c · USR-04d ← USR-04b · USR-06 ← USR-03b, USR-03c, ADM-004, USR-04 · USR-06b ← USR-06 · USR-06c ← USR-06, USR-06b · USR-03g ← USR-03b · USR-08 ← USR-03b · USR-05 ← USR-02e, USR-03b, USR-06c · USR-05b ← USR-05 · ADM-006 ← USR-02 · ADM-018 ← ADM-006 · USR-14 ← USR-13, USR-10 · USR-15 ← USR-03g · ADM-019 ← ADM-006 · USR-09 ← USR-01, USR-02f, USR-07 · USR-16 ← USR-02d, ADM-002b, ADM-012, ADM-013 · USR-17 ← USR-16, USR-02c · ADM-020 ← ADM-002b, ADM-013 · USR-18 ← USR-02b, ADM-016 (shares design with ADM-020) · ADM-021 ← ADM-004, ADM-004b · ADM-022 ← ADM-021, ADM-004b · ADM-023 ← ADM-013 · ADM-024 ← ADM-006, ADM-012, ADM-013 · ADM-025 ← ADM-006 · USR-19 ← USR-05, USR-05b · USR-20 ← USR-03g · USR-21 ← USR-03g · USR-22 ← USR-03g · USR-23 ← USR-06, USR-06b, ADM-002b, ADM-012 · USR-24 ← USR-02d, USR-16 (shape shared with ADM-024) · USR-25 ← USR-02c, ADM-002b, USR-03g · USR-26 ← USR-16, USR-17 · USR-27 ← USR-02c, USR-17 · USR-28 ← USR-01b, ADM-002b · ADM-026 ← ADM-020, USR-18, ADM-016 · USR-34 ← ADM-013, ADM-023 · USR-35 ← USR-34 · USR-37 ← ADM-023 · USR-36 (soft: after USR-25) · USR-39 ← USR-38 · USR-40 ← USR-38.

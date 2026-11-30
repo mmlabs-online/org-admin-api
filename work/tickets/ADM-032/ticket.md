@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | State | BACKLOG |
-| Priority | P3 |
+| Priority | P1 |
 | Size | S |
 | Areas | api |
 | Gate | none |
@@ -35,5 +35,6 @@ App teams (ricotdin, tudocuatui, …) can add a "report a bug" form that works t
 - Manual: follow the guide against a local server.
 
 ## Notes / answers from Ming
+- 2026-11-30 (Ming, chat): bug-report tickets prioritised; P3 → P1.
 
 ## Handoff

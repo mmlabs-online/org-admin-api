@@ -153,6 +153,8 @@ Owner's idea (2026-11-19, translated from Vietnamese): *"I want to add an API so
 
 **Not in v1** (§5.7 Later): video attachments, a reporter "my reports" view, staff delete of reports or attachments, notifications (reporter or staff), a dashboard tile.
 
+**Pulled into the backlog (owner, 2026-11-30):** the deferred items above, as ADM-049 (staff delete), ADM-050 ("my reports"), ADM-051 (counts), ADM-052 and ADM-053 (notifications), ADM-054 and ADM-055 (video). The owner's answers on the details (2026-11-30) are in each ticket; until a ticket ships, the v1 statements in this section still describe the API.
+
 Not to be confused with the internal `BUG-XXX` workflow tickets of this repo (ADR-0012): those are developer tickets in `work/`; §5.12 is end-user feedback stored by the API.
 
 **Problem (owner, 2026-11-19, OQ19).** End users of mmlabs apps have no in-app way to report a problem, and staff have no single place to see and close reports across apps. **mmlabs staff** triage the reports in admin-pan. **"Done" means handled**: the problem was fixed or the report was answered. No volume target is recorded. **Placement (OQ33):** the feature lives in this API.
@@ -431,10 +433,21 @@ Requester: simap (app key `simap`, `org_mode = required`), simap decision D73, t
 
 No §3 non-goal conflict: no billing, social login, OIDC provider or hosted login UI. No new auth class and no new route (R3 classes 2 and 3 unchanged; cookie-class `/auth/orgs` and `/auth/token` change behaviour additively, Bearer admin routes gain the designation and grant rules). Needs a decision record (proposed ADR-0030, decision-log D42) because it amends the org-token rule of ADR-0013 / ADR-0015.
 
+### §5.17 Staff two-factor authentication (idea, 2026-11-30; **scope decided 2026-11-30, no ticket yet**)
+Origin: §8 OQ3 (staff 2FA) and the USR-39 follow-up (recent re-authentication before a super-admin org token). The owner asked on 2026-11-30 to shape it.
+
+**Problem.** Staff accounts sign in with email and password only. One phished or reused staff password, or a stolen device session, gives the `admin:*` powers of that account and, since §5.16, org access in every org of an app that has a super-admin role.
+
+**Scope (owner, 2026-11-30; details in §8 OQ91–OQ96):** a second factor for accounts that hold `admin` roles, checked before an `aud=admin` token; a recent re-authentication check before a §5.16 super-admin org token; enrolment, recovery and reset by another super-admin, all audited (R4).
+
+**Out of scope:** 2FA for end users; SMS codes; social login or an OIDC provider (§3).
+
+**Success (proposed):** every active `admin:*` holder is enrolled; no admin token is minted for an unenrolled holder after the enforcement date.
+
 ### §5.7 Later (not v1)
 _2026-11-21: the app-facing read of an org's members ships as USR-29 (ADR-0025); member management stays Later, except removal of a member by an org owner (USR-30, ADR-0026)._
 Org members view (member management; the read-only staff view of an org's members and invitations ships in v1 as USR-23, owner-approved 2026-11-19), per-org feature flags, announcements, impersonation (heavily audited), webhooks/events to products.
-Bug reports (§5.12), deferred by the owner on 2026-11-19: **video attachments** (MP4/WebM/MOV ≤ 50 MB, Drive resumable upload; max video length to be set then); a reporter **"my reports"** view (list own reports and status); **staff delete** of a report or an attachment (permanent Drive delete); **notifications** (email to the reporter when done, staff alerts on new reports); a **dashboard tile** / Apps-screen count of open reports.
+Bug reports (§5.12), deferred by the owner on 2026-11-19: **video attachments** (MP4/WebM/MOV ≤ 50 MB, Drive resumable upload; max video length to be set then); a reporter **"my reports"** view (list own reports and status); **staff delete** of a report or an attachment (permanent Drive delete); **notifications** (email to the reporter when done, staff alerts on new reports); a **dashboard tile** / Apps-screen count of open reports. _2026-11-30 (owner): these five are pulled into the backlog as ADM-049..ADM-055 (§5.12)._
 Release log (§5.13), out of scope per the owner on 2026-11-19: public release notes / end-user "what's new", webhooks and notifications on releases, editing `changes` after deploy (beyond filling empty fields, OQ37), a full deployment-event history table (v1 keeps only the latest `deployed_at` / `deploy_run_url` per release, OQ40), a staging purge job (revisit at ~1 GB or ~100k rows, OQ41), credential `expires_at` / `label` (shared with ADR-0016). Rollback visibility and release records for this API and admin-pan moved into v1 (OQ40, OQ48).
 Usage limits (§5.14): **billing / payments for AI usage tokens** (paid plans, buying tokens; owner, 2026-11-18, OQ57: "later, not now"; still a §3 non-goal for v1). Deferred by the owner on 2026-11-20 (OQ62, OQ65, OQ67, OQ68): one-off credit packs, a central self-read of a user's usage across apps, user notifications of grants, manifest-declared metrics.
 Users list and bulk assignment (§5.15): **bulk revoke** of role assignments (owner, 2026-11-25: "later, out of scope now").
@@ -467,7 +480,7 @@ Users list and bulk assignment (§5.15): **bulk revoke** of role assignments (ow
 - [x] Q8. Email provider — **answered 2026-11-11 (D3):** Gmail SMTP (dedicated account, App Password, `smtp.gmail.com:587`) behind an `EmailSender` interface. Sender address: the dedicated account (exact address to be set in env).
 - [ ] OQ1. Organizations platform-wide (shared across apps) or per app? Working assumption: platform-wide + `apps.org_mode`; adding `organizations.app_key` later must be purely additive.
 - [x] OQ2 (was Q9). No migration from Supabase Auth; working assumption: existing users re-register. **Confirmed 2026-11-12** for ricotdin too: no existing ricotdin users are migrated; everyone starts fresh.
-- [ ] OQ3 (was Q10). Is 2FA mandatory for staff (admin app)?
+- [x] OQ3 (was Q10). Is 2FA mandatory for staff (admin app)? — **answered (owner, 2026-11-30):** yes, see OQ91 and §5.17.
 
 Admin UI `admin-pan` (added 2026-11-16, §5.9–§5.11):
 - [x] OQ4. Permission for dashboard stats and `member_count`: a new admin permission (e.g. `admin:stats:read`, non-`is_admin`), an existing one (`admin:apps:read` for `member_count`, `admin:users:read` for stats), or `admin:*`? The sign-in counts come from the audit log, which today needs `admin:*`. — **answered (owner, 2026-11-17):** new permission `admin:stats:read` for the dashboard stats document (counts only, no audit rows exposed); `member_count` uses the existing `admin:apps:read`.
@@ -572,3 +585,11 @@ Staff super-admin access to every org of an org app (added 2026-11-26, §5.16; r
 - [x] OQ90 (owner, 2026-11-26: plan defaults, USR-38, ADR-0030). Priority and rollout: which priority versus the current P2 queue (USR-25, USR-36, USR-37), and is simap the only app enabled at first (proposed: designation per app, simap first)?
 
 Answers go here with date, and into the relevant ticket's "Notes / answers from owner".
+
+Staff 2FA (added 2026-11-30, §5.17; all answered by the owner on 2026-11-30):
+- [x] OQ91. Staff 2FA — mandatory for which accounts: `admin:*` only, or every account with an `admin` role? Proposed: every `admin` role holder. (Closes OQ3.) — **answered (owner, 2026-11-30): proposed default accepted.**
+- [x] OQ92. Staff 2FA — factor: TOTP app, passkeys (WebAuthn), or both? Proposed: TOTP first, passkeys later. — **answered (owner, 2026-11-30): proposed default accepted.**
+- [x] OQ93. Staff 2FA — recovery when the device is lost: one-time recovery codes, reset by another super-admin, CLI for the last super-admin? Proposed: all three, audited. — **answered (owner, 2026-11-30): proposed default accepted.**
+- [x] OQ94. Staff 2FA — how often is the factor asked: every login, per device session, or every N hours? Proposed: per device session, at most 12 h old for admin tokens. — **answered (owner, 2026-11-30): proposed default accepted.**
+- [x] OQ95. Staff 2FA — does a §5.16 super-admin org token need a fresh check, and how fresh? Proposed: yes, at most 15 minutes. — **answered (owner, 2026-11-30): proposed default accepted.**
+- [x] OQ96. Staff 2FA — rollout: grace period, and which admin-pan screens must ship first? Proposed: enrolment screen first, then 14 days of grace. — **answered (owner, 2026-11-30): proposed default accepted.**
