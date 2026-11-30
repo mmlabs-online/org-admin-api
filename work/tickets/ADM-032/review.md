@@ -35,3 +35,30 @@ None.
 ### Follow-ups (out of scope)
 - Already recorded by the implementer: in `_UPLOAD_ERRORS` (app/modules/bug_reports/auth_router.py:74), `email_unverified` is listed under 401, but the code and tests answer 403 (`debt` issue, Ming's default).
 - Same block: the 403 description omits `app_header_required` and `email_unverified`, and the submit route's `responses` gives no code list at all. A `debt` OpenAPI-description fix could go with the item above.
+
+## Attempt 2 — 2026-11-30
+Verdict: PASS
+
+### Checks (run by reviewer)
+- `uv run ruff check app tests migrations` — All checks passed.
+- `uv run ruff format --check app tests migrations` — 459 files already formatted.
+- `uv run mypy app` — Success: no issues found in 219 source files.
+- `make lint` full not run: red on main only for kit file `.github/scripts/risk_tier.py` (pre-existing, out of scope).
+- Diff vs origin/main touches no code (`app`, `tests`, `migrations` unchanged); only docs/consumers.md and ADM-032 work files.
+
+### Acceptance criteria
+- [x] Guide matches shipped endpoints. Issue 1 fixed: docs/consumers.md:665-667 now says upload sequentially because of the per-user limit (about 10 a minute, matching the upload limit in the rate-limits bullet), and that `attachment_upload_busy` means the server is handling too many uploads at once (`Retry-After: 5`). Line 710 states the same. This matches `MAX_INFLIGHT_UPLOADS = 8` (service.py:201), the shared semaphore (main.py:104) and ADR-0023 line 36. The rest was verified in attempt 1 and unchanged.
+- [x] Limits and no-video statement: unchanged, still present.
+- [x] Fetch examples: unchanged.
+
+### Issues
+None.
+
+### Rules (CLAUDE.md)
+No violations.
+
+### Nits (do not block)
+- Attempt 1 nits remain optional (GIF-to-PNG comment wording, `toBlob` null, daily-limit `Retry-After`).
+
+### Follow-ups (out of scope)
+- Attempt 1 follow-ups stand (OpenAPI `_UPLOAD_ERRORS` lists `email_unverified` under 401 while code answers 403).
