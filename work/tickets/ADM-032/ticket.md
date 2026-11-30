@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-11-19 |
-| Claimed by | claude@2026-11-30T08:40Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -38,3 +38,9 @@ App teams (ricotdin, tudocuatui, …) can add a "report a bug" form that works t
 - 2026-11-30 (Ming, chat): bug-report tickets prioritised; P3 → P1.
 
 ## Handoff
+
+### 2026-11-30 — claude — PLANNING (plan READY, waiting for the batch approval)
+- Agent calls: 1, tokens ~54k (planner sonnet, fast lane).
+- Done: plan.md (Status READY, docs only).
+- In progress / next: batch approval in 2026-11-30-1; then build (independent of ADM-030b and ADM-031).
+- Gotchas: `_UPLOAD_ERRORS` in the router says 401 for `email_unverified`; see the plan for what the guide must say.
