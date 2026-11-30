@@ -12,7 +12,7 @@
 | Attempts | 1 |
 | Created | 2026-11-29 |
 | Claimed by | — |
-| PR | — |
+| PR | https://github.com/mmlabs-online/org-admin-api/pull/115 |
 
 ## Goal
 Keep full emails and other filter values out of our own access log: the uvicorn access log line records the method, path and status, never the query string.
@@ -57,4 +57,4 @@ Keep full emails and other filter values out of our own access log: the uvicorn 
 - Agent calls: 5, tokens ~244k total (security-architect 45k, planner opus 54k, implementer sonnet 39k, reviewer opus 54k, appsec-engineer 52k).
 - Done: `app/core/access_log.py` `AccessLogQueryFilter` on `uvicorn.access` (cuts `args[2]` at the first `?`, fail-closed fallback, never drops a line), idempotent `install_access_log_filter()` from `create_app()`; `--ws none` in Dockerfile, Makefile and docker-compose.yml; docs/deploy.md "Access log". Verified with real uvicorn (httptools and h11, with `--reload`). Review PASS (4602 passed; ruff/mypy/alembic clean; tier high); appsec PASS.
 - Follow-ups: root-logger handler for `app.*` INFO lines (separate High ticket); docs note on the misleading "No supported WebSocket library" warning; path-param registry check (no emails in paths); M-11 (deployment compose `command:` check).
-
+- PR: https://github.com/mmlabs-online/org-admin-api/pull/115 (tier high). Next: Ming merges #115 (or "merge cho tôi #115"); then `/run-batch --resume` builds ADM-048.
