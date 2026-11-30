@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | S |
 | Areas | db, security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-11-19 |
-| Claimed by | claude@2026-11-30T08:30Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -40,3 +40,9 @@ Bug-report data does not grow forever and screenshots (PII) are not kept longer 
 - 2026-11-30 (Ming, chat): bug-report tickets prioritised; P3 → P1.
 
 ## Handoff
+
+### 2026-11-30 — claude — BLOCKED
+- Agent calls: 3, tokens ~303k total (database-optimizer 46k, security-architect 125k, planner opus 132k).
+- Done: consult notes and plan.md (Status BLOCKED on Q1-Q3, each with a default); predicted tier medium, no migration.
+- In progress / next: Ming answers Q1-Q3 and approves the plan in batch 2026-11-30-1; build only after the ADM-030b PR is merged (shared `app/cli.py`, `audit/actions.py`, `docs/deploy.md`).
+- Gotchas: Q3 is answered together with ADM-030b Q2; plan line numbers predate ADM-030b; Ming steps after merge are listed in the plan.
