@@ -36,6 +36,8 @@ App teams (ricotdin, tudocuatui, …) can add a "report a bug" form that works t
 
 ## Notes / answers from Ming
 - 2026-11-30 (Ming, chat): bug-report tickets prioritised; P3 → P1.
+- Plan approved (2026-11-30, batch 2026-11-30-1). Ming, chat: "duyệt hết; câu 1–10 theo mặc định".
+- 2026-11-30: Batch questions 8-10, all by default: (1) router text not fixed here, `debt` issue; (2) spec §5.12 not reworded; (3) the guide uses `__Host-mm_device`.
 
 ## Handoff
 
