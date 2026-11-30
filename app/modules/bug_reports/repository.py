@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -13,6 +14,8 @@ from app.modules.rbac.models import App
 from app.modules.releases.models import AppRelease
 from app.modules.releases.repository import ReleaseView
 from app.modules.users.models import User
+
+LIVE_FILES_CHUNK = 500  # asyncpg allows 32767 bind parameters; stay far below
 
 
 @dataclass(frozen=True)
@@ -147,6 +150,21 @@ class BugReportAttachmentRepository:
             .order_by(BugReportAttachment.created_at, BugReportAttachment.id)
         )
         return list(rows.all())
+
+    async def live_files(self, file_ids: Sequence[str]) -> dict[str, uuid.UUID]:
+        """Drive file id -> attachment id for rows whose file is not marked deleted (ADM-030b)."""
+        found: dict[str, uuid.UUID] = {}
+        for start in range(0, len(file_ids), LIVE_FILES_CHUNK):
+            rows = await self.session.execute(
+                select(BugReportAttachment.drive_file_id, BugReportAttachment.id).where(
+                    BugReportAttachment.drive_file_id.in_(
+                        file_ids[start : start + LIVE_FILES_CHUNK]
+                    ),
+                    BugReportAttachment.file_deleted_at.is_(None),
+                )
+            )
+            found.update((file_id, attachment_id) for file_id, attachment_id in rows.all())
+        return found
 
     async def commit(self) -> None:
         """End the transaction (releases connection and row locks before the slow Drive call)."""

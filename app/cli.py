@@ -22,8 +22,8 @@
   [--max-deletes <1-10000>]` (ADM-027, ADR-0018): lists (dry run, the default) or permanently
   deletes Drive files this API created that no attachment references and that are older than
   the grace period (default 48 h); prints our attachment ids and app keys only, never Drive
-  ids.
-  `--apply` refuses without a reference checker.
+  ids. References are always checked against `bug_report_attachments` (ADM-030b), so the command
+  needs Postgres as well as Drive; `--apply` writes two counts-only audit rows.
 - `python -m app.cli attachments-init-root` (ADM-027): TTY-only, one time: creates the Drive root
   folder with the owner's OAuth credentials (typed in, never stored) and prints its id.
 - `python -m app.cli openapi [--output <path>]` (ADM-013): writes the OpenAPI document from code
@@ -161,14 +161,20 @@ ATTACHMENTS_SWEEP_USAGE = (
 )
 ATTACHMENTS_INIT_ROOT_USAGE = "usage: python -m app.cli attachments-init-root"
 MSG_ATTACHMENTS_NOT_CONFIGURED = "error: attachments are not configured (GOOGLE_DRIVE_* keys)"
-MSG_SWEEP_NO_CHECKER = (
-    "error: --apply refused: no reference checker is wired (attachment table, ADM-030);"
-    " nothing was deleted"
-)
+MSG_SWEEP_NO_CHECKER = "error: --apply refused: no reference checker; nothing was deleted"
 MSG_SWEEP_CHECK_FAILED = "error: the reference check failed; nothing was deleted"
 MSG_SWEEP_TOO_MANY = "error: more candidates than --max-deletes; nothing was deleted"
 MSG_SWEEP_UNEXPECTED = "error: attachment sweep failed; files already deleted stay deleted"
-MSG_SWEEP_UNCHECKED = "note: references not checked (no attachment table yet, ADM-030)"
+MSG_SWEEP_NO_OVERLAP = (
+    "error: --apply refused: no listed file matches an attachment row (wrong database?);"
+    " nothing was deleted"
+)
+MSG_SWEEP_NO_OVERLAP_NOTE = (
+    "note: no listed file matches an attachment row; --apply would be refused (wrong database?)"
+)
+MSG_SWEEP_AUDIT_FAILED = "error: the audit row could not be written; nothing was deleted"
+MSG_SWEEP_AUDIT_INCOMPLETE = "error: the closing audit row could not be written"
+MSG_SWEEP_MISMATCH_NOTE = "note: {count} files kept: their attachment id does not match the row"
 MSG_DRIVE_ERROR = "error: Drive {code}; files already deleted stay deleted, run again"
 MSG_INIT_ROOT_DRIVE_ERROR = "error: Drive {code}; nothing was created"
 MSG_INIT_ROOT_FAILED = "error: could not create the root folder; nothing was created"
@@ -282,6 +288,7 @@ async def amain(
         return await _attachments_sweep(
             argv[1:],
             settings=settings,
+            session_scope=session_scope,
             store=attachment_store,
             checker=reference_checker,
             transport=drive_transport,
@@ -868,6 +875,7 @@ async def _attachments_sweep(
     argv: Sequence[str],
     *,
     settings: "Settings | None",
+    session_scope: "SessionScope | None",
     store: "AttachmentStore | None",
     checker: "ReferenceChecker | None",
     transport: "httpx.AsyncBaseTransport | None",
@@ -884,6 +892,7 @@ async def _attachments_sweep(
             SweepRefused,
             SweepService,
         )
+        from app.modules.bug_reports.attachment_sweep import AuditSweepRecorder, DbReferenceChecker
 
         parser = _Parser(
             prog="python -m app.cli attachments-sweep", allow_abbrev=False, add_help=False
@@ -901,18 +910,33 @@ async def _attachments_sweep(
             if not settings.drive_enabled:
                 raise _Fail(MSG_ATTACHMENTS_NOT_CONFIGURED)
             store = owned = build_attachment_store(settings, transport)
+        # Not `_cli_session_scope`: it commits on exit; the sweep only reads, and the recorder
+        # commits its own rows. The scope is entered lazily, never for usage errors.
+        scope = session_scope or (lambda: _cli_cleanup_scope(settings))
+        recorder: AuditSweepRecorder | None = None
+        own_checker = checker is None
+        if checker is None:
+            checker = DbReferenceChecker(scope)
+        if apply and (own_checker or session_scope is not None):
+            recorder = AuditSweepRecorder(scope, grace_hours=grace_hours, max_deletes=max_deletes)
         service = SweepService(
-            store, checker, grace=timedelta(hours=grace_hours), now=lambda: datetime.now(UTC)
+            store,
+            checker,
+            grace=timedelta(hours=grace_hours),
+            now=lambda: datetime.now(UTC),
+            recorder=recorder,
         )
         try:
             result = await service.run(apply=apply, max_deletes=max_deletes)
         except SweepRefused as refused:
-            raise _Fail(
-                {
-                    "no_reference_checker": MSG_SWEEP_NO_CHECKER,
-                    "reference_check_failed": MSG_SWEEP_CHECK_FAILED,
-                }.get(refused.reason, MSG_SWEEP_TOO_MANY)
-            ) from None
+            refusals = {
+                "no_reference_checker": MSG_SWEEP_NO_CHECKER,
+                "reference_check_failed": MSG_SWEEP_CHECK_FAILED,
+                "no_overlap": MSG_SWEEP_NO_OVERLAP,
+                "too_many": MSG_SWEEP_TOO_MANY,
+                "audit_failed": MSG_SWEEP_AUDIT_FAILED,
+            }
+            raise _Fail(refusals.get(refused.reason, MSG_SWEEP_UNEXPECTED)) from None
         except DriveError as exc:
             raise _Fail(MSG_DRIVE_ERROR.format(code=exc.code.value)) from None
 
@@ -927,10 +951,19 @@ async def _attachments_sweep(
             f"attachments: scanned {result.scanned}, skipped {result.skipped} (no ids),"
             f" {verb} {count} (older than {grace_hours} h)"
         )
-        if not result.references_checked:
-            print(MSG_SWEEP_UNCHECKED)
+        if result.mismatched:
+            print(MSG_SWEEP_MISMATCH_NOTE.format(count=result.mismatched))
+        if result.no_overlap:
+            print(MSG_SWEEP_NO_OVERLAP_NOTE)
+        errors: list[str] = []
         if result.error_code is not None:
-            raise _Fail(MSG_DRIVE_ERROR.format(code=result.error_code.value))
+            errors.append(MSG_DRIVE_ERROR.format(code=result.error_code.value))
+        if result.audit_incomplete:
+            errors.append(MSG_SWEEP_AUDIT_INCOMPLETE)
+        if errors:
+            for line in errors:
+                print(line, file=sys.stderr)
+            return EXIT_FAILURE
         if not apply:
             print(MSG_CLEANUP_DRY_RUN)
         return EXIT_OK

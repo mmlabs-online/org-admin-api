@@ -36,6 +36,15 @@ owner holds. ADM-027 adds the client; ADM-030 adds the route and the attachment 
    attachment row references, at most `--max-deletes`. It fails closed: no reference checker,
    a failing checker or too many candidates delete nothing. Deletes are permanent, as spec §5.12
    says.
+
+   *Amendment 2026-11-30 (ADM-030b).* A file is referenced when a `bug_report_attachments` row
+   with `file_deleted_at IS NULL` has the same `drive_file_id` (the file id is globally unique;
+   the attachment id alone can repeat). Rows with `file_deleted_at` set do not protect their
+   file. A file whose row carries a different attachment id is kept and counted, never deleted.
+   `--apply` also refuses when candidates exist but no listed aged file matches any row (wrong or
+   empty database). The order is list, check, delete. `--apply` writes two counts-only audit rows
+   (`attachment_sweep.started`, committed before the first delete; `attachment_sweep.finished`):
+   Drive and Postgres cannot share a transaction, so R4's "same transaction" is write-ahead here.
 9. **Output.** The CLI prints our attachment ids and app keys, never Drive ids, with one
    exception: `attachments-init-root` prints the new root folder id once, to the owner's
    terminal, because it must be stored as a secret.
