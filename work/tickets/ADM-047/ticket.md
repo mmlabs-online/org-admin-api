@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | IN_PROGRESS |
 | Priority | P2 |
 | Size | S |
 | Areas | security |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-11-29 |
-| Claimed by | claude@2026-11-29T12:40Z |
+| Claimed by | claude@2026-11-30T01:15Z |
 | PR | — |
 
 ## Goal
@@ -48,5 +48,7 @@ Keep full emails and other filter values out of our own access log: the uvicorn 
 
 ## Notes / answers from Ming
 - 2026-11-29 (Ming): started `/run-batch ADM-047 ADM-048 --auto-merge` right after the ticket summary asked to confirm v1 scope — taken as scope confirmed (recorded again at the approval round).
+- 2026-11-30 (Ming, chat): "duyệt hết; câu 1–11 theo mặc định" — v1 scope confirmed (Q10).
+- Plan approved (2026-11-30, batch 2026-11-29-1); all blocking questions answered with the plan defaults.
 
 ## Handoff
