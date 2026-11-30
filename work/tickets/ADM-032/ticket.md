@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 1 |
 | Created | 2026-11-19 |
-| Claimed by | claude@2026-11-30T10:47:28Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/org-admin-api/pull/119 |
 
 ## Goal
 App teams (ricotdin, tudocuatui, …) can add a "report a bug" form that works the first time.
@@ -46,3 +46,9 @@ App teams (ricotdin, tudocuatui, …) can add a "report a bug" form that works t
 - Done: plan.md (Status READY, docs only).
 - In progress / next: batch approval in 2026-11-30-1; then build (independent of ADM-030b and ADM-031).
 - Gotchas: `_UPLOAD_ERRORS` in the router says 401 for `email_unverified`; see the plan for what the guide must say.
+
+### 2026-11-30 — claude — DONE
+- Agent calls: 4, tokens ~135k total (implementer×2 sonnet 38k + 20k, reviewer×1 opus 56k, reviewer×1 sonnet 21k).
+- Done: guide section in `docs/consumers.md`; attempt 1 REWORK (`attachment_upload_busy` described as per-user; it is a server-wide in-flight cap), attempt 2 PASS; PR #119 opened (tier low).
+- In progress / next: Ming merges #119 (no --auto-merge in this batch).
+- Gotchas: fetch snippets not run in a browser; `debt` follow-up for the router's `_UPLOAD_ERRORS` text not filed (the repo has no `debt` label).
