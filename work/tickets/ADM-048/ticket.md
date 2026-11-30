@@ -2,17 +2,17 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | DONE |
 | Priority | P2 |
 | Size | S |
 | Areas | api, security |
 | Gate | plan-approval |
 | Depends on | — |
 | Needs Ming | — |
-| Attempts | 0 |
+| Attempts | 1 |
 | Created | 2026-11-29 |
-| Claimed by | claude@2026-11-29T12:40Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/org-admin-api/pull/116 |
 
 ## Goal
 An unexpected server error answers 500 in the one error shape `{"error": {"code", "message", "details"}}` instead of Starlette's plain-text "Internal Server Error", without leaking internals.
@@ -53,3 +53,9 @@ An unexpected server error answers 500 in the one error shape `{"error": {"code"
 - Plan approved (2026-11-30, batch 2026-11-29-1); all blocking questions answered with the plan defaults.
 
 ## Handoff
+
+### 2026-11-30 — claude — DONE (batch 2026-11-29-1, attempt 1)
+- Agent calls: 6, tokens ~331k total (api-platform-engineer 33k, security-architect 43k, planner opus 77k, implementer sonnet 63k, reviewer opus 65k, appsec-engineer 50k).
+- Done: pure-ASGI `UnhandledErrorMiddleware` (app/core/errors.py), innermost in `create_app`: unhandled `Exception` → 500 `{"error":{"code":"internal_error","message":"Internal Server Error","details":null}}` with CORS and `X-Request-ID` (parity with 404); one message-free log line (request id, method, route template, type chain, validated sqlstate/constraint, frames without source); re-raise only if the response already started; CancelledError passes; rollback unchanged; docs/consumers.md and CLAUDE.md R6 updated; three existing tests moved from "exception escapes" to "500 internal_error" with their no-row checks intact. Review PASS (4614 passed; ruff/mypy/alembic clean; tier high); appsec PASS.
+- Follow-ups: `hide_parameters=True` on the runtime engine (High, Ming); safe logging for mid-stream download failures and BackgroundTasks; errors outside the middleware (RequestId, CORS origin lookup) still plain-text 500; unused `app_debug`; tighten the `or` assertion and add a disallowed-origin 500 test.
+- PR: https://github.com/mmlabs-online/org-admin-api/pull/116 (tier high). Next: Ming merges #116 (or "merge cho tôi #116"); `/run-batch --resume` closes the batch.

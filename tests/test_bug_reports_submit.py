@@ -535,8 +535,9 @@ async def test_submit_audit_failure_rolls_back_report(
 
     monkeypatch.setattr(AuditLogger, "record", boom)
     async with make_strict_client() as client:
-        with pytest.raises(RuntimeError):
-            await client.post(URL, json=_body(account), headers=_headers(raw))
+        resp = await client.post(URL, json=_body(account), headers=_headers(raw))
+    assert resp.status_code == 500
+    assert resp.json()["error"]["code"] == "internal_error"
     assert await _count(db_session) == (0, 0)
 
 

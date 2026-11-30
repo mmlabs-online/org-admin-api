@@ -10,7 +10,7 @@ from app.api.router import api_router
 from app.core.access_log import install_access_log_filter
 from app.core.config import Settings, get_settings
 from app.core.cors import ADMIN_POLICY, DynamicCORSMiddleware
-from app.core.errors import register_error_handlers
+from app.core.errors import UnhandledErrorMiddleware, register_error_handlers
 from app.core.jwt_keys import build_key_set
 from app.core.openapi import install_openapi
 from app.core.rate_limit import InMemoryRateLimiter
@@ -62,6 +62,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         lifespan=_lifespan,
     )
+    # Added first = innermost: the 500 envelope passes both CORS wrappers and the request id
+    # (ADM-048).
+    app.add_middleware(UnhandledErrorMiddleware)
     # Credentialed CORS for `/api/v1/auth/*` from active apps' origins (ADR-0006), and
     # non-credentialed CORS for the Bearer admin routes from `apps[admin].origins` only
     # (ADR-0011). The two scopes are disjoint (no Bearer route under `/api/v1/auth/`).

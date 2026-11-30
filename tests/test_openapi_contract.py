@@ -163,6 +163,11 @@ def test_no_5xx_documented() -> None:
         assert codes == ({503} if (method, path) in _DOCUMENTED_503 else set()), (method, path)
 
 
+def test_error_body_lists_internal_error() -> None:
+    body = _schema()["components"]["schemas"]["ErrorBody"]
+    assert "internal_error" in body["properties"]["code"]["description"]
+
+
 def test_no_fastapi_validation_schemas() -> None:
     schema = _schema()
     assert "HTTPValidationError" not in schema["components"]["schemas"]
