@@ -599,6 +599,147 @@ const resp = await fetch("https://api.mmlabs.online/api/v1/auth/apps/ricotdin/jo
 | 422 `validation_error` | Bug: bad body (only `account_id` is allowed). |
 | 429 `rate_limited` | Back off for `Retry-After` seconds. |
 
+## Reporting a bug (bug reports, ADM-028, ADM-030, ADR-0019, ADR-0023)
+
+Your app can add a "report a bug" form. A report is **two kinds of call**: one JSON call that
+creates the report (text only), then one upload call per screenshot, addressed to the id the first
+call returned.
+
+- Who can report: an account that is signed in on this browser, active, has a verified email and is
+  a member of your app. `admin` cannot be a target.
+- Both calls are cookie-class (see "Calling the identity API from the browser"): `credentials:
+  "include"`, `X-MM-App: <your app key>`, a page on a registered origin. The cookie is
+  `__Host-mm_device`; the browser sends it, your code never reads it. No `Authorization` header.
+  Do not send other custom headers: CORS preflight allows only `Content-Type` and `X-MM-App`.
+- Reporters cannot list or read their reports, and no email is sent when a report is handled.
+  Show "report sent" and nothing more.
+- `account_id` comes from `GET /api/v1/auth/accounts` (see "Listing the accounts on this browser").
+
+### Submit the report
+
+```js
+const resp = await fetch("https://api.mmlabs.online/api/v1/auth/bug-reports", {
+  method: "POST",
+  credentials: "include",
+  headers: { "Content-Type": "application/json", "X-MM-App": "ricotdin" },
+  body: JSON.stringify({ account_id, description, page_url: location.href,
+                         app_version: "1.4.2", user_agent: navigator.userAgent }),
+});
+// 201 {"id", "status": "open", "created_at"}
+```
+
+| Field | Rules |
+|---|---|
+| `account_id` | Required, UUID. |
+| `description` | Required, 1-5000 characters after trimming; control characters other than newline, carriage return and tab are refused. |
+| `org_id` | Optional UUID. Only for apps that use organizations; a wrong org gives 403 `org_access_denied`, an app without orgs gives 422 `org_not_supported`. |
+| `page_url` | Optional, `http`/`https`, at most 2048 characters. The server keeps scheme, host and path only (query, fragment and user info are dropped), so do not rely on them. |
+| `app_version` | Optional, printable ASCII, 1-64 characters. |
+| `user_agent` | Optional, 1-512 characters, no control characters. |
+
+Unknown fields are refused (422). The app comes from `X-MM-App`, never from the body.
+
+### Upload a screenshot
+
+```js
+const resp = await fetch(
+  `https://api.mmlabs.online/api/v1/auth/bug-reports/${reportId}/attachments?account_id=${accountId}`,
+  {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": blob.type, "X-MM-App": "ricotdin" }, // image/png, jpeg, webp or gif
+    body: blob, // raw bytes: no multipart, no filename
+  },
+);
+// 201 {"id", "content_type", "size_bytes", "created_at"}
+```
+
+- One file per request; the body is the raw image and `Content-Type` is its type. A `Blob` or
+  `File` body makes the browser set `Content-Length`, which is required (411 otherwise).
+- Limits: **at most 5 images per report, at most 5 MB each**; PNG, JPEG, WebP and GIF only. The
+  server checks the real type from the file's first bytes and it must equal the declared
+  `Content-Type`. A file under 12 bytes is refused. **Video is not supported yet.**
+- Upload within the window after the report was created: about 15 minutes by default (server
+  setting, do not hard-code it). After that, or once staff marked the report done, uploads are
+  refused (403 `attachment_upload_closed`).
+- Upload sequentially; the per-user limit is about 10 uploads a minute. If the server is
+  handling too many uploads at once, it answers 429 `attachment_upload_busy` with
+  `Retry-After: 5`: wait, then retry.
+- Rate limits are defaults and may change (submit: 3 per minute and 10 per day per user, 10 open
+  reports per user per app; upload: 10 per minute per user). Rely on `Retry-After`, not on the numbers.
+
+### Strip EXIF in the browser
+
+The API does **not** re-encode images (spec §5.12): a photo's EXIF (GPS position, device, time) is
+stored as sent. Your app must strip it before upload by drawing the image to a canvas and encoding
+it again; the declared `Content-Type` must be the new type.
+
+```js
+async function stripExif(file) {
+  const bmp = await createImageBitmap(file); // decodes without EXIF
+  const canvas = document.createElement("canvas");
+  canvas.width = bmp.width; canvas.height = bmp.height;
+  canvas.getContext("2d").drawImage(bmp, 0, 0);
+  const type = file.type === "image/jpeg" ? "image/jpeg" : "image/png"; // anything but JPEG becomes PNG
+  return new Promise((ok) => canvas.toBlob(ok, type, 0.9)); // blob.type is the new type
+}
+```
+
+- A GIF loses its animation (only the first frame is kept). Re-check the size afterwards: a PNG of a
+  large screenshot can exceed 5 MB, so scale it down or use `image/jpeg`/`image/webp`.
+- Screenshots your app captures itself (for example from a canvas) have no EXIF but need the same size check.
+
+### Errors
+
+| Status / code | Call | Meaning and client action |
+|---|---|---|
+| 401 `session_invalid` | both | Not signed in on this device: sign in again. |
+| 403 `email_unverified` | both | Verify the email first (see "Email verification"). |
+| 403 `not_member` | submit | Join the app first (`details.join_available`; see "Joining"). |
+| 403 `org_access_denied` | submit | The account is not in that org: bug in your form. |
+| 403 `app_header_required` / `origin_not_allowed` | both | Bug or misconfiguration: header or origin (also for `X-MM-App: admin`). |
+| 403 `attachment_upload_denied` | upload | Not your report, another app's, or unknown. One answer for all three: stop. |
+| 403 `attachment_upload_closed` | upload | `details.reason` is `report_done` or `window_expired`: stop, do not retry. |
+| 409 `attachment_limit_reached` | upload | The report has 5 images already (`details.limit`): stop. |
+| 411 `length_required` | upload | No `Content-Length`: send a `Blob`/`File`, not a stream. |
+| 413 `payload_too_large` | upload | Over 5 MB: shrink the image, tell the user. |
+| 415 `unsupported_media_type` | upload | Not PNG/JPEG/WebP/GIF, type does not match the bytes, or under 12 bytes: tell the user. |
+| 422 `validation_error` | both | Bug: bad field or query. On submit also `org_not_supported`. |
+| 422 `attachment_incomplete` | upload | The body was shorter than `Content-Length` or stalled (30 s): retry once. |
+| 429 `rate_limited` | both | Wait `Retry-After` seconds, then retry. |
+| 429 `attachment_upload_busy` | upload | The server is handling too many uploads right now (`Retry-After: 5`): wait, then retry. |
+| 429 `bug_report_daily_limit` / `bug_report_open_limit` | submit | Too many reports (`details.limit` for the open limit): tell the user, do not retry now. |
+| 503 `attachment_storage_unavailable` | upload | Retry only when `details.retryable` is true, after `Retry-After`. |
+
+### When one file fails
+
+The report exists as soon as submit returns 201, and a failed upload never removes it. So:
+
+1. Submit first; keep the `id`.
+2. Upload the files one by one, collecting the ones that fail (each upload has its own response,
+   there is no combined result).
+3. Retry only the retryable cases above (429, 503 with `details.retryable`, one retry for
+   `attachment_incomplete`), honouring `Retry-After`. Do not retry 403, 409, 413 or 415.
+4. Show "report sent" and, if some files failed, say which ones did not upload. A half-uploaded
+   file is cleaned up by the server; it is not your concern.
+
+```js
+const failed = [];
+for (const file of files) {
+  try {
+    const r = await uploadScreenshot(reportId, await stripExif(file)); // the call shown above
+    if (!r.ok) failed.push({ name: file.name, code: (await r.json()).error.code });
+  } catch { failed.push({ name: file.name, code: "network" }); }
+}
+```
+
+### Privacy: tell users before they attach
+
+A screenshot can show other people's data, emails, tokens or secrets. Say so next to the file
+picker; blurring or cropping is your app's choice. Screenshots are stored in a Google Drive account
+outside the mmlabs database, and are deleted 90 days after the report is marked done; a report and
+any remaining attachments are deleted 365 days after it was created.
+
 ## Verifying (backend) checklist
 
 1. Pin `algorithms=["ES256"]`. Never read the algorithm from the token.
