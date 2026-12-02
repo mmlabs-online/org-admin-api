@@ -1123,6 +1123,11 @@ check, so a newline cannot inject lines (same rules as the API's startup gate: c
 folder id `[A-Za-z0-9_-]{10,128}`). Write all four or none. A value set by hand on the Mac is lost
 on the next deploy.
 
+Until 2026-12-02 the `envfile` step did not write these keys at all, so production always ran with
+attachments off (every upload answered 503 `attachment_storage_unavailable`, `retryable: false`).
+The wiring is on `mmlabs-online/deployment` branch `claude/cool-curie-lxye91`; merge it before
+setting the secrets. Secrets in the GitHub Environment `org-admin-api` or the repository both work.
+
 ### One-time setup (owner)
 
 1. In the Google account TuDoCuaTui uses, create a **new Google Cloud project** (not TuDoCuaTui's)
