@@ -9,6 +9,13 @@ from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.modules.email import sender as sender_module
+from app.modules.email.messages import (
+    LOGO_CID,
+    LOGO_PATH,
+    invitation_message,
+    reset_message,
+    verification_message,
+)
 from app.modules.email.sender import (
     DisabledEmailSender,
     EmailDeliveryError,
@@ -85,7 +92,12 @@ def _sender() -> GmailSmtpSender:
 
 def _email() -> OutgoingEmail:
     return OutgoingEmail(
-        to=ADDRESS, subject="Verify", body=f"Open {LINK}", purpose="verify", user_id=uuid.uuid4()
+        to=ADDRESS,
+        subject="Verify",
+        body=f"Open {LINK}",
+        html=f"<html><a href='{LINK}'>go</a></html>",
+        purpose="verify",
+        user_id=uuid.uuid4(),
     )
 
 
@@ -102,7 +114,9 @@ async def test_gmail_sender_starttls_with_default_context_and_login() -> None:
     assert smtp.message["From"] == "mmlabs <sender@mmlabs.test>"
     assert smtp.message["To"] == ADDRESS
     assert smtp.message["Subject"] == "Verify"
-    assert LINK in smtp.message.get_content()
+    plain = smtp.message.get_body(preferencelist=("plain",))
+    assert plain is not None
+    assert LINK in plain.get_content()
 
 
 async def test_starttls_not_offered_is_permanent() -> None:
@@ -179,15 +193,67 @@ async def test_classification(method: str, error: BaseException, kind: str, code
     assert exc.value.__context__ is None
     assert ADDRESS not in str(exc.value)
     assert ADDRESS not in repr(exc.value)
+    assert "SentinelToken" not in str(exc.value) + repr(exc.value)
+    assert "<html" not in str(exc.value) + repr(exc.value)
 
 
 def test_outgoing_email_repr_hides_secrets() -> None:
-    text = repr(_email())
+    text = repr(_email()) + str(_email())
+    assert "<html" not in text
     assert ADDRESS not in text
     assert "bob.secret" not in text
     assert LINK not in text
     assert "SentinelToken" not in text
     assert "purpose='verify'" in text
+
+
+async def test_gmail_sender_builds_alternative_with_inline_logo() -> None:
+    await _sender().send(_email())
+    msg = FakeSMTP.instances[0].message
+    assert msg is not None
+    assert msg.get_content_type() == "multipart/alternative"
+    plain, related = list(msg.iter_parts())
+    assert plain.get_content_type() == "text/plain"
+    assert plain.get_content_charset() == "utf-8"
+    assert related.get_content_type() == "multipart/related"
+    html, logo = list(related.iter_parts())
+    assert html.get_content_type() == "text/html"
+    assert html.get_content_charset() == "utf-8"
+    assert logo.get_content_type() == "image/png"
+    assert logo["Content-ID"] == f"<{LOGO_CID}>"
+    assert logo.get_content_disposition() == "inline"
+    assert logo.get_content() == LOGO_PATH.read_bytes()
+    assert "SentinelToken" in plain.get_content()
+    assert "SentinelToken" in html.get_content()
+
+
+_BUILDERS = [
+    lambda link: verification_message(link),
+    lambda link: reset_message(link),
+    lambda link: invitation_message(link, "Stoktok", "Acme"),
+]
+
+
+@pytest.mark.parametrize("build", _BUILDERS, ids=["verify", "reset", "invite"])
+async def test_each_builder_sends_same_link_in_both_parts(build: Any) -> None:
+    content = build(LINK)
+    email = OutgoingEmail(
+        to=ADDRESS,
+        subject=content.subject,
+        body=content.text,
+        html=content.html,
+        purpose="verify",
+        user_id=uuid.uuid4(),
+    )
+    await _sender().send(email)
+    msg = FakeSMTP.instances[0].message
+    assert msg is not None
+    plain = msg.get_body(preferencelist=("plain",))
+    html = msg.get_body(preferencelist=("html",))
+    assert plain is not None
+    assert html is not None
+    assert LINK in plain.get_content()
+    assert LINK in html.get_content()
 
 
 def test_build_email_sender() -> None:

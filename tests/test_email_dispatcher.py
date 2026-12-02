@@ -63,7 +63,12 @@ async def make(sleeps: list[float], clock: Clock) -> AsyncIterator[Make]:
 
 def _email() -> OutgoingEmail:
     return OutgoingEmail(
-        to=ADDRESS, subject="Verify", body=f"Open {LINK}", purpose="verify", user_id=uuid.uuid4()
+        to=ADDRESS,
+        subject="Verify",
+        body=f"Open {LINK}",
+        html=f"<html><a href='{LINK}'>go</a></html>",
+        purpose="verify",
+        user_id=uuid.uuid4(),
     )
 
 
@@ -200,7 +205,7 @@ async def test_logs_never_contain_token_link_or_address(
         "email_dropped reason=queue_full",
     ]:
         assert event in caplog.text
-    for secret in [ADDRESS, "carol.private", TOKEN, LINK, "example.com"]:
+    for secret in [ADDRESS, "carol.private", TOKEN, LINK, "example.com", "<html"]:
         assert secret not in caplog.text
 
 
@@ -235,7 +240,7 @@ async def test_aclose_timeout_drops_and_logs_count(
     assert "email_dropped reason=shutdown count=3" in caplog.text  # 1 in flight + 2 queued
     assert "email_dispatcher_closed" in caplog.text
     await asyncio.wait_for(d.join(), TIMEOUT)  # nothing left unfinished
-    for secret in [ADDRESS, "carol.private", TOKEN, LINK, "example.com"]:
+    for secret in [ADDRESS, "carol.private", TOKEN, LINK, "example.com", "<html"]:
         assert secret not in caplog.text
 
 
