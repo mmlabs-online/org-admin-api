@@ -44,7 +44,7 @@ async def test_download_headers(make_world: MakeWorld) -> None:
         assert resp.headers["content-disposition"] == f'attachment; filename="{aid}.png"'
         assert resp.headers["x-content-type-options"] == "nosniff"
         assert resp.headers["content-security-policy"] == "default-src 'none'; sandbox"
-        assert resp.headers["cache-control"] == "no-store"
+        assert resp.headers["cache-control"] == "no-store, no-transform"
         assert resp.headers["cross-origin-resource-policy"] == "same-origin"
 
 

@@ -81,7 +81,7 @@ async def test_token_happy_path(
     assert body["token_type"] == "Bearer"
     assert body["expires_in"] == 900
     assert body["audience"] == "stoktok"
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     assert resp.headers["pragma"] == "no-cache"
     assert parse_set_cookie(resp) is None
 

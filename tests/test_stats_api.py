@@ -206,7 +206,7 @@ async def test_wildcard_allows(make_client: MakeClient) -> None:
 async def test_cache_control_no_store(admin_client: AsyncClient) -> None:
     resp = await admin_client.get(URL)
     assert resp.status_code == 200
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
 
 
 async def test_no_audit_row_written(admin_client: AsyncClient, db_session: AsyncSession) -> None:

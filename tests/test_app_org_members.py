@@ -411,7 +411,7 @@ async def test_cache_control_no_store(client: AsyncClient, db_session: AsyncSess
     await db_session.commit()
     resp = await client.get(_url(s.app_key, s.org_id), headers=_auth(s.raw))
     assert resp.status_code == 200
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
 
 
 async def test_per_ip_rate_limit_429_before_auth(

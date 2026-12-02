@@ -286,9 +286,9 @@ async def test_get_unknown_404(make_client: MakeClient) -> None:
 
 async def test_list_and_detail_no_store(make_client: MakeClient, seeded: dict[str, Any]) -> None:
     async with make_client(admin_permissions=[READ]) as c:
-        assert (await c.get(URL)).headers["cache-control"] == "no-store"
+        assert (await c.get(URL)).headers["cache-control"] == "no-store, no-transform"
         resp = await c.get(f"{URL}/{seeded['r'][0].id}")
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
 
 
 async def test_metacharacters_round_trip(
@@ -336,7 +336,7 @@ async def test_mark_done_sets_handler_and_time(
     assert body["handled_at"] is not None
     await db_session.refresh(report)
     assert (report.handled_by, report.handled_at is not None) == (staff.id, True)
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
 
 
 async def test_reopen_clears_handler_and_time_keeps_note(
@@ -443,7 +443,7 @@ async def test_status_and_note_in_one_patch_writes_two_rows(
 
 async def test_patch_response_no_store(make_client: MakeClient, seeded: dict[str, Any]) -> None:
     resp = await _patch(make_client, seeded["r"][0].id, {"status": "done"})
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
 
 
 async def test_patch_unknown_404(make_client: MakeClient) -> None:

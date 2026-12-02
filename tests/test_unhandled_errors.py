@@ -149,7 +149,9 @@ async def _cors_parity(c: AsyncClient, url: str, origin: str, credentials: bool)
     for name in names:
         assert r500.headers[name] == r404.headers[name], name
     assert r500.headers["access-control-allow-origin"] == origin
-    assert r500.headers["cache-control"] == r404.headers["cache-control"] == "no-store"
+    assert (
+        r500.headers["cache-control"] == r404.headers["cache-control"] == "no-store, no-transform"
+    )
     assert r500.headers.get("access-control-allow-credentials") == ("true" if credentials else None)
     assert r500.headers["x-request-id"] and r404.headers["x-request-id"]
 

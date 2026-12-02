@@ -28,7 +28,7 @@ async def test_jwks_public_keys_only(client: AsyncClient) -> None:
 async def test_jwks_headers(client: AsyncClient) -> None:
     resp = await client.get(JWKS)
     assert resp.headers["content-type"] == "application/jwk-set+json"
-    assert resp.headers["cache-control"] == "public, max-age=300"
+    assert resp.headers["cache-control"] == "public, max-age=300, no-transform"
     etag = resp.headers["etag"]
     assert etag.startswith('"') and etag.endswith('"')  # strong
     assert resp.headers["access-control-allow-origin"] == "*"
@@ -42,7 +42,7 @@ async def test_jwks_304_on_etag(client: AsyncClient) -> None:
         assert resp.status_code == 304
         assert resp.content == b""
         assert resp.headers["etag"] == etag
-        assert resp.headers["cache-control"] == "public, max-age=300"
+        assert resp.headers["cache-control"] == "public, max-age=300, no-transform"
     miss = await client.get(JWKS, headers={"If-None-Match": '"other"'})
     assert miss.status_code == 200
 

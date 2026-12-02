@@ -39,6 +39,7 @@ mmlabs runs several products/services. Admin tasks (managing customer orgs, user
 ### §5.1 Organizations — *done (ADM-001)*
 CRUD for organizations (slug, name, description, status `active`/`suspended`). Paginated list.
 > 2026-11-19 (ADM-024, owner): GET/PATCH (and POST 201) return a strong ETag derived from updated_at; PATCH accepts optional If-Match (strong comparison, * = any) and answers 412 precondition_failed with the current ETag when stale, changing nothing; without If-Match behaviour is unchanged. 412 joins the error codes (R6).
+> 2026-12-02 (ADM-063, owner): a present but blank If-Match (empty, whitespace or commas only) is a failed precondition (412 precondition_failed); absent stays unconditional. Every API response carries Cache-Control no-transform (default no-store, no-transform; only JWKS public, max-age=300 and the role catalog no-cache keep their own cacheable policy) so proxies never weaken the strong ETag.
 > 2026-11-11 (D10, D15): this table moves to the Identity module (USR-06), gains `created_by`, keeps `description` and `status`; apps use it per `apps.org_mode`.
 > 2026-11-17 (USR-06a, done): owned by Identity (D15 = ownership; code stays in `app/modules/organizations/`), `created_by` added, FK from `role_assignments.org_id` (RESTRICT; admin delete with assignments answers 409 `org_has_assignments`). End-user create/list and org-scoped tokens: ADR-0013. Invitations: USR-06b.
 

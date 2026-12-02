@@ -51,7 +51,7 @@ async def test_issue_returns_secret_once_and_stores_hash(
         resp = await client.post(_url(app.key))
         assert resp.status_code == 201, resp.text
         body = resp.json()
-        assert resp.headers["cache-control"] == "no-store"
+        assert resp.headers["cache-control"] == "no-store, no-transform"
         raw = body["credential"]
         assert raw.startswith("mmak_") and raw.split("_")[1] == body["key_id"]
         assert (body["active"], body["created_by"], body["app"]) == (True, str(actor.id), app.key)

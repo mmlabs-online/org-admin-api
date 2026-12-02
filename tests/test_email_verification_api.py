@@ -274,7 +274,7 @@ async def test_verify_then_token_works(
     resp = await client.post(VERIFY, json={"token": token})
     assert resp.status_code == 204
     assert resp.content == b""
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     assert await _verified_at(db_session, user.id) is not None
     used_at = await db_session.scalar(select(EmailToken.used_at))
     assert used_at is not None
@@ -421,7 +421,7 @@ async def test_resend_ok_202(
     resp = await _resend(client, email_dispatcher, account_id, raw)
     assert resp.status_code == 202, resp.text
     assert resp.content == b""
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     assert parse_set_cookie(resp) is None
     (email,) = fake_email.sent
     assert email.to == user.email
@@ -774,7 +774,7 @@ async def test_admin_resend_staff_202_link_to_admin_origin(
     resp = await _admin_resend(client, email_dispatcher, account_id, raw)
     assert resp.status_code == 202, resp.text
     assert resp.content == b""
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     (email,) = fake_email.sent
     assert email.to == user.email
     assert _link(email)[0] == ADMIN_PORTAL

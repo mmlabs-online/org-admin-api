@@ -68,7 +68,7 @@ async def test_issue_returns_value_once_no_store(
     actor = await make_user(db_session)
     async with make_client(admin_permissions=SUPER, admin_user=actor) as client:
         resp = await client.post(URL)
-        assert resp.headers["cache-control"] == "no-store"
+        assert resp.headers["cache-control"] == "no-store, no-transform"
         raw = resp.json()["credential"]
         secret = raw.split("_", 2)[2]
         (row,) = await _rows(db_session)

@@ -68,7 +68,7 @@ def _admin_echo(resp: Response, origin: str = ADMIN_ORIGIN) -> None:
     assert h["access-control-allow-origin"] == origin
     assert h["access-control-expose-headers"] == EXPOSE
     assert "access-control-allow-credentials" not in h
-    assert h["cache-control"] == "no-store"
+    assert h["cache-control"] == "no-store, no-transform"
     assert "Origin" in h["vary"]
 
 
@@ -258,11 +258,11 @@ async def test_no_origin_only_vary_and_no_store(
     assert resp.json() == with_origin.json()
     assert _no_cors(resp.headers)
     assert resp.headers["vary"] == "Origin"
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     unauth = await client.get(APPS)
     assert unauth.status_code == 401
     assert _no_cors(unauth.headers)
-    assert unauth.headers["cache-control"] == "no-store"
+    assert unauth.headers["cache-control"] == "no-store, no-transform"
 
 
 async def _bearer_call(client: AsyncClient, method: str, path: str, headers: dict[str, str]) -> Any:
@@ -337,7 +337,7 @@ async def test_role_catalog_and_jwks_unchanged(
     assert _no_cors(catalog.headers)
     assert "origin" not in catalog.headers.get("vary", "").lower()
     assert catalog.headers["etag"]
-    assert catalog.headers["cache-control"] == "no-cache"
+    assert catalog.headers["cache-control"] == "no-cache, no-transform"
     jwks = await client.get("/.well-known/jwks.json", headers={"Origin": admin_origin})
     assert jwks.headers["access-control-allow-origin"] == "*"
     assert "access-control-allow-credentials" not in jwks.headers

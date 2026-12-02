@@ -155,7 +155,7 @@ async def test_export_headers(admin_client: AsyncClient) -> None:
     assert re.fullmatch(
         r'attachment; filename="audit-log-\d{8}T\d{6}Z\.csv"', resp.headers["content-disposition"]
     )
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     assert resp.headers["x-content-type-options"] == "nosniff"
     assert resp.headers["x-request-id"]
     assert resp.text.startswith("id,")

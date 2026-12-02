@@ -24,7 +24,7 @@ async def test_no_token_401(client: AsyncClient) -> None:
     assert resp.status_code == 401
     assert resp.json() == {"error": UNAUTHORIZED}
     assert resp.headers["www-authenticate"] == 'Bearer realm="admin"'
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
 
 
 async def test_other_audience_401(client: AsyncClient, db_session: AsyncSession) -> None:
@@ -196,7 +196,7 @@ async def test_cache_control_no_store_on_200(client: AsyncClient, db_session: As
     staff = await make_staff(db_session, "admin:users:read")
     resp = await client.get(URL, headers=bearer(mint(staff)))
     assert resp.status_code == 200
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     assert "etag" not in resp.headers
 
 

@@ -19,7 +19,7 @@ ETAG_RESPONSE_HEADER: dict[str, Any] = {
 IF_MATCH_DESCRIPTION = (
     "Optional precondition (ADM-024): the `ETag` the client last saw, a comma-separated list of "
     "strong tags, or `*`. A stale, weak or malformed value gives 412 `precondition_failed` and "
-    "changes nothing. Absent: the update is unconditional."
+    "changes nothing. Absent: the update is unconditional. Present but blank: 412."
 )
 
 
@@ -67,12 +67,12 @@ class IfMatch:
 def parse_if_match(values: list[str] | None) -> IfMatch | None:
     """`None` when absent (unconditional). Otherwise the `updated_at` values the client accepts.
 
-    Strong comparison (RFC 9110 §13.1.1): weak tags, a `*` inside a list, malformed entries and
-    headers over `MAX_IF_MATCH` chars match nothing, so the caller answers 412.
+    Strong comparison (RFC 9110 §13.1.1): weak tags, a `*` inside a list, malformed entries,
+    blank values and headers over `MAX_IF_MATCH` chars match nothing, so the caller answers 412.
     """
-    header = ",".join(values or [])
-    if not header.strip():
+    if not values:
         return None
+    header = ",".join(values)
     if len(header) > MAX_IF_MATCH:
         return IfMatch()
     if header.strip() == "*":
