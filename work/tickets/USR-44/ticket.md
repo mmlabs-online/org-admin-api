@@ -11,8 +11,8 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-02 |
-| Claimed by | claude@2026-12-02T10:50Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/org-admin-api/pull/121 |
 
 ## Goal
 Email verification, password reset and organization invitation emails look like the rest of mmlabs
@@ -79,3 +79,13 @@ Email verification, password reset and organization invitation emails look like 
 - Plan approved (2026-12-02): Ming pre-approved the plan in chat ("auto approve plan") when starting `/run USR-44`.
 
 ## Handoff
+
+### 2026-12-02 — claude — DONE
+- Agent calls: 5, about 290k subagent tokens (security-architect×1 opus 41k; planner×1 opus 69k; implementer×1 sonnet 61k; reviewer×1 opus 70k; appsec-engineer×1 opus 48k).
+- Done: consult, plan (Ming pre-approved it in chat), implementation attempt 1, review PASS, security review PASS (only 🟢 notes). PR https://github.com/mmlabs-online/org-admin-api/pull/121.
+- In progress / next: Ming confirms the CID logo (plan A1), reviews and merges, then does the manual staging check in Gmail/Outlook.
+- Gotchas:
+  - `make check` is red on main because of `.github/scripts/risk_tier.py` lint (kit-managed, unchanged here).
+  - Session branch `claude/sleepy-dirac-boc0gv` was used instead of `ticket/USR-44`, and the board row changed on this branch because this session cannot push to main.
+  - Local Postgres 16 without Docker.
+  - Do not run two pytest processes at once on `org_admin_test`.
