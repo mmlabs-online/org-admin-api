@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | IN_PROGRESS |
 | Priority | P2 |
 | Size | M |
 | Areas | security |
@@ -76,5 +76,6 @@ Email verification, password reset and organization invitation emails look like 
 
 ## Notes / answers from Ming
 - 2026-12-02: design approved from the draft previews; English only for now (Vietnamese dropped temporarily).
+- Plan approved (2026-12-02): Ming pre-approved the plan in chat ("auto approve plan") when starting `/run USR-44`.
 
 ## Handoff
