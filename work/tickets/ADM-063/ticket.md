@@ -2,16 +2,16 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | S |
 | Areas | api, security |
 | Gate | plan-approval |
 | Depends on | — |
-| Needs Ming | M-13 (release `main` now, independent of this ticket); manual Cloudflare check after deploy (see Test plan) |
+| Needs Ming | M-14 (plan approval); M-13 (release `main`, independent of this ticket); manual Cloudflare check after deploy (see Test plan) |
 | Attempts | 0 |
 | Created | 2026-12-02 |
-| Claimed by | claude@2026-12-02T09:02Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -83,6 +83,12 @@ entitlements and role permissions too.
 - Manual (Ming, after deploy): the curl above; then in admin-pan "Mark done" is enabled and saves.
 
 ## Notes / answers from Ming
-<Answers to blocking questions and "Plan approved (YYYY-MM-DD)" lines go here.>
+Waiting for Ming: plan approval (High tier). Confirm decisions D-a…D-f in plan.md.
 
 ## Handoff
+
+### 2026-12-02 — claude — BLOCKED
+- Agent calls: 3 (api-platform-engineer×1 ~43k, security-architect×1 ~46k, planner×1 opus)
+- Done: consults (api, security) saved; plan.md READY: new `app/core/cache_control.py` middleware (outermost), blank `If-Match` → 412 in `app/core/etag.py`, `ETag` header on every 412 via `app/core/openapi.py`, spec note; ~36 test files get a one-line `Cache-Control` update.
+- In progress / next: Ming approves the plan (M-14) and decisions D-a…D-f → `/run ADM-063` implements.
+- Gotchas: worked on the session branch `claude/focused-knuth-ydbjbf` (environment mandate), not `ticket/ADM-063`; board row updated on this branch, not on `main` (no push to `main` from this session). Usage metrics PATCH is a fifth ETag resource (D-d). A blank `If-Match` must reach FastAPI as `[""]` — first test checks it.
