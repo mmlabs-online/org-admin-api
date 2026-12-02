@@ -98,7 +98,7 @@ Ticket IDs: `USR-XX` for users, identity and authorization (mmlabs Identity, spe
 | ADM-030b | Bug reports: wire the attachment sweep to the attachment table | MERGED | P1 | db, security | 1 | 2026-11-30 |
 | ADM-031 | Bug reports: retention purge | MERGED | P1 | db, security | 1 | 2026-11-30 |
 | ADM-032 | Bug reports: guide for app teams | MERGED | P1 | api | 2 | 2026-11-30 |
-| ADM-063 | Keep ETags strong behind Cloudflare: Cache-Control no-transform, tighter If-Match | BLOCKED | P1 | api, security | 0 | 2026-12-02 |
+| ADM-063 | Keep ETags strong behind Cloudflare: Cache-Control no-transform, tighter If-Match | IN_PROGRESS | P1 | api, security | 0 | 2026-12-02 |
 | ADM-049 | Bug reports: staff delete of a report or an attachment | BACKLOG | P1 | api, db, security | 0 | 2026-11-30 |
 | ADM-050 | Bug reports: reporter "my reports" view | BACKLOG | P1 | api, auth, security | 0 | 2026-11-30 |
 | ADM-051 | Bug reports: open-report counts on the dashboard and the Apps screen | BACKLOG | P1 | api, db | 0 | 2026-11-30 |

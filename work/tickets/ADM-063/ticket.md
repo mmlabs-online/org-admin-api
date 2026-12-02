@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | S |
 | Areas | api, security |
@@ -11,7 +11,7 @@
 | Needs Ming | M-14 (plan approval); M-13 (release `main`, independent of this ticket); manual Cloudflare check after deploy (see Test plan) |
 | Attempts | 0 |
 | Created | 2026-12-02 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-02T09:14Z |
 | PR | — |
 
 ## Goal
@@ -84,6 +84,7 @@ entitlements and role permissions too.
 
 ## Notes / answers from Ming
 Waiting for Ming: plan approval (High tier). Confirm decisions D-a…D-f in plan.md.
+Plan approved (2026-12-02) — Ming, in chat; decisions D-a…D-f as written in plan.md.
 
 ## Handoff
 
