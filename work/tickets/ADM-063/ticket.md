@@ -11,8 +11,8 @@
 | Needs Ming | M-14 (plan approval); M-13 (release `main`, independent of this ticket); manual Cloudflare check after deploy (see Test plan) |
 | Attempts | 0 |
 | Created | 2026-12-02 |
-| Claimed by | claude@2026-12-02T09:14Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/org-admin-api/pull/120 |
 
 ## Goal
 admin-pan can save with `If-Match` in production: every API response says `Cache-Control: no-store, no-transform`,
@@ -93,3 +93,9 @@ Plan approved (2026-12-02) — Ming, in chat; decisions D-a…D-f as written in 
 - Done: consults (api, security) saved; plan.md READY: new `app/core/cache_control.py` middleware (outermost), blank `If-Match` → 412 in `app/core/etag.py`, `ETag` header on every 412 via `app/core/openapi.py`, spec note; ~36 test files get a one-line `Cache-Control` update.
 - In progress / next: Ming approves the plan (M-14) and decisions D-a…D-f → `/run ADM-063` implements.
 - Gotchas: worked on the session branch `claude/focused-knuth-ydbjbf` (environment mandate), not `ticket/ADM-063`; board row updated on this branch, not on `main` (no push to `main` from this session). Usage metrics PATCH is a fifth ETag resource (D-d). A blank `If-Match` must reach FastAPI as `[""]` — first test checks it.
+
+### 2026-12-02 — claude — DONE
+- Agent calls: 3 this run (implementer×1 sonnet ~85k, reviewer×1 opus ~62k, appsec-engineer×1 ~45k); earlier: consults ~89k, planner ~65k.
+- Done: attempt 1 implemented (fec1a7a); review PASS; security review PASS (no blockers); PR https://github.com/mmlabs-online/org-admin-api/pull/120.
+- In progress / next: Ming reviews and merges #120; after merge release (M-13), run the Cloudflare curl plus a blank `If-Match: ""` check through Cloudflare, confirm "Mark done" in admin-pan, record results here.
+- Gotchas: `make check` lint is red only because of kit-managed `.github/scripts/risk_tier.py` (already red on `main`). Board row updated on the session branch, not on `main`.
