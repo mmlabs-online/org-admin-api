@@ -37,7 +37,7 @@ async def test_read_all_active_metrics(client: AsyncClient, db_session: AsyncSes
     assert (calls["limit"], calls["used"], calls["remaining"]) == (5, 2, 3)
     assert calls["display_name"] == "Ai-Calls" and calls["unit"] == "call"
     assert calls["period_start"] < calls["period_end"]
-    assert resp.headers["Cache-Control"] == "no-store"  # type: ignore[attr-defined]
+    assert resp.headers["Cache-Control"] == "no-store, no-transform"  # type: ignore[attr-defined]
     assert "email" not in resp.text  # type: ignore[attr-defined]
 
 

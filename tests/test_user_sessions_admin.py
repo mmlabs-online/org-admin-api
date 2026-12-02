@@ -73,7 +73,7 @@ async def test_list_returns_active_sessions(
     async with make_client(admin_permissions=["admin:*"], admin_user=staff) as client:
         resp = await client.get(_url(target))
     assert resp.status_code == 200, resp.text
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     body = resp.json()
     assert set(body) == {"items", "total", "limit", "offset"}
     assert body["total"] == 2

@@ -78,7 +78,7 @@ async def test_create_org_grants_owner_role_in_org(
     body = resp.json()
     assert body["slug"] == "acme" and body["status"] == "active"
     assert body["roles"] == ["calechip:org-owner"]
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
 
     org = await db_session.get(Organization, uuid.UUID(body["id"]))
     assert org is not None and org.created_by == user.id
@@ -326,7 +326,7 @@ async def test_list_my_orgs_only_calling_app(client: AsyncClient, db_session: As
         }
     ]
     assert str(other.id) not in resp.text
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
 
 
 async def test_list_excludes_orgs_with_only_other_app_roles(

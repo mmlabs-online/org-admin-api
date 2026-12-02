@@ -80,7 +80,7 @@ async def test_join_approval_202_pending(make_client: MakeClient, db_session: As
     (row,) = await _requests(db_session, app)
     assert resp.json() == {"status": "pending", "request_id": str(row.id)}
     assert (row.status, row.user_id, row.decided_at) == ("pending", user.id, None)
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     morsel = parse_set_cookie(resp)
     assert morsel is not None and morsel.value  # rotated cookie re-set
     count = await db_session.scalar(

@@ -209,11 +209,11 @@ async def test_vary_origin_always_and_merged(
     assert resp.headers["vary"] == expected
 
 
-async def test_no_store_added_when_absent(client: AsyncClient) -> None:
+async def test_cors_layer_adds_no_cache_control(client: AsyncClient) -> None:
     resp = await client.post(f"{PREFIX}signup", headers={"Origin": ORIGIN})
-    assert resp.headers["cache-control"] == "no-store"
+    assert "cache-control" not in resp.headers  # owned by CacheControlMiddleware (ADM-063)
     resp = await client.post(f"{PREFIX}signup")
-    assert resp.headers["cache-control"] == "no-store"
+    assert "cache-control" not in resp.headers
 
 
 async def test_existing_cache_control_kept(registry: FakeRegistry) -> None:
@@ -349,7 +349,7 @@ async def test_admin_policy_actual_request(registry: FakeRegistry) -> None:
         "X-Export-Truncated, X-Export-Row-Count"
     )
     assert "access-control-allow-credentials" not in h
-    assert h["cache-control"] == "no-store"
+    assert "cache-control" not in h
     assert h["vary"] == "Accept-Encoding, Origin"
 
 

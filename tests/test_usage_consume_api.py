@@ -303,7 +303,7 @@ async def test_period_change_new_bucket(client: AsyncClient, db_session: AsyncSe
 
 async def test_cache_control_no_store(client: AsyncClient, db_session: AsyncSession) -> None:
     w = await world(db_session)
-    assert (await consume(client, w, "k", 1)).headers["Cache-Control"] == "no-store"
+    assert (await consume(client, w, "k", 1)).headers["Cache-Control"] == "no-store, no-transform"
 
 
 async def test_idempotency_key_never_logged(

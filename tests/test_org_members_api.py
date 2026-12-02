@@ -140,7 +140,7 @@ async def test_members_item_shape(admin: AsyncClient, db_session: AsyncSession) 
 
 async def test_members_cache_control_no_store(admin: AsyncClient, db_session: AsyncSession) -> None:
     org = await make_org(db_session)
-    assert (await admin.get(_url(org.id))).headers["cache-control"] == "no-store"
+    assert (await admin.get(_url(org.id))).headers["cache-control"] == "no-store, no-transform"
 
 
 async def test_members_two_roles_two_rows(admin: AsyncClient, db_session: AsyncSession) -> None:

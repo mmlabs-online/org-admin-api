@@ -90,7 +90,7 @@ async def test_login_creates_device_and_account_session(
     user = await make_login_user(db_session, verified=False)
     resp = await client.post(LOGIN, json=login_body(user), headers=auth_headers())
     assert resp.status_code == 200, resp.text
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     body = resp.json()
     assert set(body) == {"account_id", "user"}
     assert body["user"] == {"id": str(user.id), "email": user.email, "email_verified": False}

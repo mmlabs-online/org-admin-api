@@ -98,7 +98,7 @@ async def test_catalog_etag_is_hash_of_body(client: AsyncClient, db_session: Asy
     await _setup(db_session)
     resp = await client.get(URL)
     assert resp.headers["etag"] == '"' + hashlib.sha256(resp.content).hexdigest()[:32] + '"'
-    assert resp.headers["cache-control"] == "no-cache"
+    assert resp.headers["cache-control"] == "no-cache, no-transform"
     assert resp.headers["content-type"] == "application/json"
 
 
@@ -166,7 +166,7 @@ async def test_catalog_304_response_shape(client: AsyncClient, db_session: Async
     assert resp.status_code == 304
     assert resp.content == b""
     assert resp.headers["etag"] == etag
-    assert resp.headers["cache-control"] == "no-cache"
+    assert resp.headers["cache-control"] == "no-cache, no-transform"
     assert "content-type" not in resp.headers
     assert resp.headers.get("content-length", "0") == "0"
 

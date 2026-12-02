@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
 
 from app.core.errors import ErrorEnvelope
+from app.core.etag import ETAG_RESPONSE_HEADER
 
 _ENVELOPE_REF = {"$ref": "#/components/schemas/ErrorEnvelope"}
 _FASTAPI_VALIDATION_SCHEMAS = ("HTTPValidationError", "ValidationError")
@@ -38,9 +39,10 @@ def _postprocess(schema: dict[str, Any]) -> None:
                     response["content"] = {"application/json": {"schema": dict(_ENVELOPE_REF)}}
                     if code == "422" and response.get("description") in _GENERIC_DESCRIPTIONS:
                         response["description"] = _VALIDATION_DESCRIPTION
-                response.setdefault("headers", {}).setdefault(
-                    "X-Request-ID", copy.deepcopy(_REQUEST_ID_HEADER)
-                )
+                headers = response.setdefault("headers", {})
+                headers.setdefault("X-Request-ID", copy.deepcopy(_REQUEST_ID_HEADER))
+                if code == "412":
+                    headers.setdefault("ETag", copy.deepcopy(ETAG_RESPONSE_HEADER))
 
 
 def install_openapi(app: FastAPI) -> None:

@@ -107,7 +107,7 @@ async def test_accept_happy_joins_and_grants(
     resp = await _accept(client, invitee, token)
     assert resp.status_code == 200, resp.text
     assert resp.json() == {"org_id": str(env.org.id), "roles": ["calechip:org-viewer"]}
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     grants = list(
         await db_session.scalars(
             select(RoleAssignment).where(RoleAssignment.user_id == invitee.user.id)

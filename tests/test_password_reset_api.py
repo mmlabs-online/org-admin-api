@@ -142,7 +142,7 @@ async def test_forgot_known_user_202_sends_reset_link(
     resp = await _forgot(client, email_dispatcher, "  Dana@Example.com ")
     assert resp.status_code == 202, resp.text
     assert resp.content == b""
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     (email,) = fake_email.sent
     assert email.to == "dana@example.com"
     assert email.purpose == "reset"
@@ -184,7 +184,7 @@ async def _assert_no_mail_same_write(
 ) -> None:
     assert resp.status_code == 202
     assert resp.content == b""
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     assert fake_email.calls == 0
     assert await _count(db_session, EmailToken) == 0
     purposes = (await db_session.scalars(select(EmailSendLog.purpose))).all()
@@ -539,7 +539,7 @@ async def test_reset_happy_path_204_no_cookie_new_password_works(
     resp = await _reset(client, token)
     assert resp.status_code == 204, resp.text
     assert resp.content == b""
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     assert "set-cookie" not in resp.headers
     assert await _used_at(db_session, token) is not None
 
