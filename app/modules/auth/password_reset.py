@@ -82,10 +82,15 @@ class PasswordResetService:
             return None
         token = secrets.token_urlsafe(32)
         await self.tokens.issue(user.id, RESET, email_token_hash(token), RESET_TTL)
-        subject, body = reset_message(f"{link_origin}{RESET_PATH}#token={token}")
+        content = reset_message(f"{link_origin}{RESET_PATH}#token={token}")
         logger.info("password_reset_requested user_id=%s", user.id)
         return OutgoingEmail(
-            to=user.email, subject=subject, body=body, purpose=RESET, user_id=user.id
+            to=user.email,
+            subject=content.subject,
+            body=content.text,
+            html=content.html,
+            purpose=RESET,
+            user_id=user.id,
         )
 
     async def reset(self, token: str, new_password: str, *, ctx: AuditContext) -> None:

@@ -234,13 +234,18 @@ class InvitationService:
         )
 
         org = await self.orgs.get(org_id)
-        subject, body = invitation_message(
+        content = invitation_message(
             f"{link_origin}{INVITE_PATH}#token={token}",
             app.name,
             None if org is None else safe_org_name(org.name),
         )
         outgoing = OutgoingEmail(
-            to=email, subject=subject, body=body, purpose=INVITE, user_id=user.id
+            to=email,
+            subject=content.subject,
+            body=content.text,
+            html=content.html,
+            purpose=INVITE,
+            user_id=user.id,
         )
         logger.info(
             "invitation_created invitation_id=%s org_id=%s app=%s", invitation.id, org_id, app.key

@@ -13,17 +13,19 @@ import uuid
 from dataclasses import dataclass, field
 from email.message import EmailMessage
 from email.utils import formataddr
-from typing import Literal, Protocol
+from typing import Final, Literal, Protocol
 
 from pydantic import SecretStr
 
 from app.core.config import Settings
+from app.modules.email.messages import LOGO_CID, LOGO_PATH
 
 logger = logging.getLogger(__name__)
 
 DeliveryErrorKind = Literal["transient", "permanent", "quota", "auth"]
 SENDER_NAME = "mmlabs"
 SMTP_TIMEOUT_SECONDS = 15.0
+_LOGO_PNG: Final = LOGO_PATH.read_bytes()  # read once: no file I/O in `send`
 
 
 @dataclass(frozen=True)
@@ -31,6 +33,9 @@ class OutgoingEmail:
     to: str = field(repr=False)
     subject: str = field(repr=False)
     body: str = field(repr=False)  # holds the one-time link
+    # Also holds the link. Never pass through `dataclasses.asdict`, audit `changes` or logs:
+    # `repr=False` does not hide fields there.
+    html: str = field(repr=False)
     purpose: str
     user_id: uuid.UUID
 
@@ -100,6 +105,11 @@ class GmailSmtpSender:
         msg["To"] = email.to
         msg["Subject"] = email.subject
         msg.set_content(email.body)
+        msg.add_alternative(email.html, subtype="html")
+        html_part = msg.get_body(preferencelist=("html",))
+        if html_part is None:  # unreachable: the HTML alternative was just added
+            raise RuntimeError("html part missing")
+        html_part.add_related(_LOGO_PNG, maintype="image", subtype="png", cid=f"<{LOGO_CID}>")
         await asyncio.to_thread(self._send_sync, msg)
 
     def _send_sync(self, msg: EmailMessage) -> None:
