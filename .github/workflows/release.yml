@@ -10,6 +10,8 @@
 #   DOCKERHUB_USERNAME, DOCKERHUB_TOKEN  push to mingming21400/org-admin-api
 #   DEPLOY_REPO_TOKEN                    fine-grained PAT on mmlabs-online/deployment only:
 #                                        Contents read/write, Pull requests read/write
+#   MMLABS_RELEASE_CREDENTIAL            optional: `releases` app credential of app `admin` for the
+#                                        release log (job release-log; Environment `release`)
 
 name: release
 
@@ -30,6 +32,10 @@ env:
 
 jobs:
   release:
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      digest: ${{ steps.build.outputs.digest }}
+      deployment_pr: ${{ steps.deploy_pr.outputs.url }}
     runs-on: ubuntu-latest           # GitHub's runner: app code never runs on the home server
     timeout-minutes: 30
     steps:
@@ -113,6 +119,7 @@ jobs:
           echo "::error::the pushed image did not answer /healthz"; exit 1
 
       - name: pull request on the deployment repo
+        id: deploy_pr
         env:
           GH_TOKEN: ${{ secrets.DEPLOY_REPO_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
@@ -133,6 +140,62 @@ jobs:
           git add "apps/$APP/release.env"
           git commit -m "$APP $TAG"
           git push origin "$branch"
-          gh pr create --repo mmlabs-online/deployment --base main --head "$branch" \
+          pr="$(gh pr create --repo mmlabs-online/deployment --base main --head "$branch" \
             --title "$APP $TAG" \
-            --body "Deploys \`$IMAGE:$TAG@$DIGEST\` ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA). Merging runs deploy-$APP on the home server: backup, migrations, then the new API."
+            --body "Deploys \`$IMAGE:$TAG@$DIGEST\` ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA). Merging runs deploy-$APP on the home server: backup, migrations, then the new API.")"
+          echo "$pr"
+          echo "url=$pr" >> "$GITHUB_OUTPUT"
+
+  # Release log (org-admin-api ADM-034/ADM-037, docs/release-log.md there): record this release with its
+  # image digest(s) and the pull requests merged since the previous vX.Y.Z tag
+  # (.github/scripts/release_log.py). Warning only: this job never fails the release. Secret
+  # MMLABS_RELEASE_CREDENTIAL = this app's `releases` app credential (mmak_..., app `admin`), in the
+  # GitHub Environment `release` (limited to release/* branches) or as a repository secret. It reaches
+  # curl only through a 0600 header file; only the HTTP status is printed.
+  release-log:
+    needs: release
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    continue-on-error: true
+    permissions:
+      contents: read
+      pull-requests: read # PR titles and risk labels for `changes`
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags + history: the PRs since the previous tag
+          persist-credentials: false
+
+      - name: record the release (warning only)
+        env:
+          MMLABS_RELEASE_CREDENTIAL: ${{ secrets.MMLABS_RELEASE_CREDENTIAL }}
+          GH_TOKEN: ${{ github.token }}
+          APP_KEY: admin
+          TAG: ${{ needs.release.outputs.tag }}
+          IMAGES: ${{ env.IMAGE }}@${{ needs.release.outputs.digest }}
+          DEPLOYMENT_PR: ${{ needs.release.outputs.deployment_pr }}
+          MIGRATIONS_PATH: migrations/versions
+        run: |
+          if [ -z "${MMLABS_RELEASE_CREDENTIAL:-}" ]; then
+            echo "::notice::MMLABS_RELEASE_CREDENTIAL is not set: $TAG was not recorded in the release log."
+            exit 0
+          fi
+          umask 077
+          hdr="$(mktemp)"; body="$(mktemp)"; trap 'rm -f -- "$hdr" "$body"' EXIT
+          image_args=()
+          for image in $IMAGES; do image_args+=(--image "$image"); done
+          if ! python3 .github/scripts/release_log.py --tag "$TAG" --sha "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
+               "${image_args[@]}" --deployment-pr "$DEPLOYMENT_PR" --migrations-path "$MIGRATIONS_PATH" --out "$body"; then
+            echo "::warning::Release log: could not build the body; $TAG was not recorded."
+            exit 0
+          fi
+          printf 'Authorization: Bearer %s\n' "$MMLABS_RELEASE_CREDENTIAL" > "$hdr"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 --max-time 15 -X PUT \
+            -H @"$hdr" -H 'Content-Type: application/json' --data @"$body" \
+            "https://api.mmlabs.online/api/v1/apps/$APP_KEY/releases/production/$TAG" || true)"
+          case "$code" in
+            200|201) echo "Release log: $APP_KEY $TAG recorded (HTTP $code)." ;;
+            *) echo "::warning::Release log write for $APP_KEY $TAG failed (HTTP ${code:-none}); the release is not affected." ;;
+          esac
