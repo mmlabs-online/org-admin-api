@@ -81,7 +81,7 @@ async def test_create_happy_201(
     body = resp.json()
     assert set(body) == {"id", "org_id", "role", "expires_at"}
     assert body["org_id"] == str(env.org.id) and body["role"] == "calechip:org-viewer"
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     await email_dispatcher.join()
     (mail,) = fake_email.sent
     assert mail.to == INVITEE and mail.purpose == "invite"

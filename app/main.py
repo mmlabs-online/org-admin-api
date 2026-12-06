@@ -8,6 +8,7 @@ from fastapi import FastAPI
 
 from app.api.router import api_router
 from app.core.access_log import install_access_log_filter
+from app.core.cache_control import CacheControlMiddleware
 from app.core.config import Settings, get_settings
 from app.core.cors import ADMIN_POLICY, DynamicCORSMiddleware
 from app.core.errors import UnhandledErrorMiddleware, register_error_handlers
@@ -83,6 +84,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     # Added last = outermost: every response, CORS preflights included, carries the id.
     app.add_middleware(RequestIdMiddleware)
+    # Added after RequestId = outermost user middleware: CORS preflights, handler errors and the
+    # ADM-048 500 all pass through it (ADM-063).
+    app.add_middleware(CacheControlMiddleware)
     app.state.settings = settings
     app.state.rate_limiter = InMemoryRateLimiter()
     app.state.turnstile_verifier = CloudflareTurnstileVerifier(settings)

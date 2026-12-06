@@ -38,6 +38,18 @@ def test_if_none_match_list(values: list[str]) -> None:
     assert if_none_match(values, TAG)
 
 
+@pytest.mark.parametrize("values", [[""], ["  "], [" , "], [",,"], ["", ""]])
+def test_parse_if_match_blank_fails(values: list[str]) -> None:
+    assert parse_if_match(values) == IfMatch()
+
+
+def test_parse_if_match_empty_element_in_list() -> None:
+    tag = '"1763535600123456"'
+    result = parse_if_match(["", tag])
+    assert result is not None and len(result.versions) == 1
+    assert result == parse_if_match([tag])
+
+
 @pytest.mark.parametrize("values", [["*"], [" * "]])
 def test_if_none_match_star(values: list[str]) -> None:
     assert if_none_match(values, TAG)
@@ -70,7 +82,7 @@ def test_version_etag_is_quoted_epoch_microseconds() -> None:
     assert version_etag(dt.astimezone(timezone(timedelta(hours=7)))) == version_etag(dt)
 
 
-@pytest.mark.parametrize("values", [None, [], [""], ["  "]])
+@pytest.mark.parametrize("values", [None, []])
 def test_parse_if_match_absent(values: list[str] | None) -> None:
     assert parse_if_match(values) is None
 

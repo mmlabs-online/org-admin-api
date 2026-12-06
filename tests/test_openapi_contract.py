@@ -655,3 +655,14 @@ def test_assign_role_post_documents_real_outcomes() -> None:
     for response in responses.values():
         assert "disabled" not in response["description"]
         assert "unverified" not in response["description"]
+
+
+def test_every_412_declares_etag() -> None:
+    with_412 = [
+        (path, method, op["responses"]["412"])
+        for path, method, op in _operations(_schema())
+        if "412" in op["responses"]
+    ]
+    assert len(with_412) >= 5
+    for path, method, response in with_412:
+        assert "ETag" in response["headers"], (path, method)

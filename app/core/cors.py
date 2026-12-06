@@ -6,6 +6,7 @@ non-credentialed); everything else passes through untouched (`/.well-known/jwks.
 own `ACAO: *`). The `Origin` is matched raw and exactly against `OriginRegistry` and echoed as
 received. Preflights are answered here and never routed. CORS only decides whether a page may
 read a response; the per-request `Origin` + `X-MM-App` check (CSRF) stays in the auth service.
+`Cache-Control` is owned by `CacheControlMiddleware` (ADM-063), not set here.
 """
 
 import logging
@@ -116,8 +117,6 @@ class DynamicCORSMiddleware:
                     if policy.credentials:
                         out["Access-Control-Allow-Credentials"] = "true"
                     out["Access-Control-Expose-Headers"] = policy.expose_headers
-                if "cache-control" not in out:
-                    out["Cache-Control"] = "no-store"
             await send(message)
 
         await self.app(scope, receive, send_wrapper)

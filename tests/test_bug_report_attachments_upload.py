@@ -62,7 +62,7 @@ async def test_upload_each_type_roundtrip(make_world: MakeWorld, kind: str) -> N
     async with make_world() as w:
         resp = await w.upload(data, ctype)
         assert resp.status_code == 201, resp.text
-        assert resp.headers["cache-control"] == "no-store"
+        assert resp.headers["cache-control"] == "no-store, no-transform"
         body = resp.json()
         assert set(body) == {"id", "content_type", "size_bytes", "created_at"}
         assert (body["content_type"], body["size_bytes"]) == (ctype, len(data))

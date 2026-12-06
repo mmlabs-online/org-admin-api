@@ -220,7 +220,7 @@ async def test_holders_cache_control_no_store(
 ) -> None:
     _, role = await _setup(db_session)
     resp = await rbac_client.get(_url("stoktok", role.id))
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
 
 
 # --- filters ------------------------------------------------------------------

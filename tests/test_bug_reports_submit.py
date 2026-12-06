@@ -114,7 +114,7 @@ async def test_submit_201_records_reporter_and_app(
         headers=_headers(raw),
     )
     assert resp.status_code == 201
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     assert set(resp.json()) == {"id", "status", "created_at"}
     assert resp.json()["status"] == "open"
     row = await db_session.get(BugReport, uuid.UUID(resp.json()["id"]))

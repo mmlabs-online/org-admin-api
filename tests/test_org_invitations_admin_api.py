@@ -156,7 +156,7 @@ async def test_invitations_cache_control_no_store(
     admin: AsyncClient, db_session: AsyncSession
 ) -> None:
     org = await make_org(db_session)
-    assert (await admin.get(_url(org.id))).headers["cache-control"] == "no-store"
+    assert (await admin.get(_url(org.id))).headers["cache-control"] == "no-store, no-transform"
 
 
 async def _four(db_session: AsyncSession) -> tuple[Organization, dict[str, OrgInvitation]]:

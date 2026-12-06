@@ -107,9 +107,14 @@ class EmailVerificationService:
 
         token = secrets.token_urlsafe(32)
         await self.tokens.issue(user.id, VERIFY, email_token_hash(token), VERIFY_TTL)
-        subject, body = verification_message(f"{link_origin}{VERIFY_PATH}#token={token}")
+        content = verification_message(f"{link_origin}{VERIFY_PATH}#token={token}")
         return OutgoingEmail(
-            to=user.email, subject=subject, body=body, purpose=VERIFY, user_id=user.id
+            to=user.email,
+            subject=content.subject,
+            body=content.text,
+            html=content.html,
+            purpose=VERIFY,
+            user_id=user.id,
         )
 
     async def verify(self, token: str, *, ctx: AuditContext) -> None:

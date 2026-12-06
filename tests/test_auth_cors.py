@@ -111,7 +111,7 @@ async def test_login_cross_origin_credentialed_echo(
     assert resp.status_code == 200, resp.text
     assert _echoed(resp)
     assert "Origin" in resp.headers["vary"]
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
 
 
 async def test_error_envelopes_readable_cross_origin(
@@ -136,7 +136,7 @@ async def test_error_envelopes_readable_cross_origin(
     ):
         assert resp.status_code == status, resp.text
         assert _echoed(resp)
-        assert resp.headers["cache-control"] == "no-store"
+        assert resp.headers["cache-control"] == "no-store, no-transform"
         assert "error" in resp.json()
         if code is not None:
             assert resp.json()["error"]["code"] == code
@@ -181,7 +181,7 @@ async def test_role_catalog_no_cors_admin_path_refuses_app_origin(
         assert "access-control-allow-origin" not in admin.headers
         assert "access-control-allow-credentials" not in admin.headers
         assert "Origin" in admin.headers["vary"]
-        assert admin.headers["cache-control"] == "no-store"
+        assert admin.headers["cache-control"] == "no-store, no-transform"
 
 
 # --- registry --------------------------------------------------------------------

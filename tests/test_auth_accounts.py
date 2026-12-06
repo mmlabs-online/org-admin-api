@@ -159,13 +159,13 @@ async def test_accounts_no_store_and_rotation(
     user = await make_login_user(db_session)
     raw, device, (account,) = await make_device(db_session, user)
     resp = await client.get(ACCOUNTS, headers=auth_headers(cookie=raw))
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     assert parse_set_cookie(resp) is None
 
     await shift(db_session, "device_sessions", "rotated_at", device.id, "-25 hours")
     resp = await client.get(ACCOUNTS, headers=auth_headers(cookie=raw))
     assert resp.status_code == 200, resp.text
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     morsel = parse_set_cookie(resp)
     assert morsel is not None and morsel.value and morsel.value != raw
     assert _ids(resp) == [str(account.id)]

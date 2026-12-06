@@ -43,7 +43,7 @@ async def test_logout_one_keeps_other_account(
     )
     assert resp.status_code == 204, resp.text
     assert resp.content == b""
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     assert parse_set_cookie(resp) is None
     assert await _revoked(db_session, AccountSession, a.id)
     assert not await _revoked(db_session, AccountSession, b.id)
@@ -71,7 +71,7 @@ async def test_logout_all_revokes_device_and_clears_cookie(
     raw, device, (a, b) = await make_device(db_session, alice, bob)
     resp = await client.post(LOGOUT, json={"all": True}, headers=auth_headers(cookie=raw))
     assert resp.status_code == 204
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     morsel = parse_set_cookie(resp)
     assert morsel is not None
     assert morsel.value == ""

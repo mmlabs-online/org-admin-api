@@ -92,7 +92,7 @@ async def test_set_name_returns_account_read(client: AsyncClient, db_session: As
         "email_verified": True,
         "display_name": "Ming",
     }
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     listed = await client.get("/api/v1/auth/accounts", headers=_headers(raw))
     assert listed.json()["items"][0]["display_name"] == "Ming"
 

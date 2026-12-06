@@ -388,7 +388,7 @@ async def test_join_no_store_and_rotation(
     await shift(db_session, "device_sessions", "rotated_at", device.id, "-25 hours")
     resp = await _join(client, account.id, raw)
     assert resp.status_code == 200, resp.text
-    assert resp.headers["cache-control"] == "no-store"
+    assert resp.headers["cache-control"] == "no-store, no-transform"
     morsel = parse_set_cookie(resp)
     assert morsel is not None and morsel.value
     assert morsel["path"] == "/"

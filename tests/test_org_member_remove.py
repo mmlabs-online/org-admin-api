@@ -84,7 +84,7 @@ async def test_owner_removes_member_204(client: AsyncClient, db_session: AsyncSe
     target = await member(db_session, renv, renv.env.viewer)
     resp = await _remove(client, renv.owner, target, renv.org.id)
     assert resp.status_code == 204 and resp.content == b""
-    assert resp.headers["Cache-Control"] == "no-store"
+    assert resp.headers["Cache-Control"] == "no-store, no-transform"
     assert await _held(db_session, target) == []
 
 
