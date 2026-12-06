@@ -136,8 +136,8 @@ Ticket IDs: `USR-XX` for users, identity and authorization (mmlabs Identity, spe
 | ADM-060 | Audit log filter by `request_id` | BACKLOG | P3 | api, db | 0 | 2026-11-30 |
 | ADM-061 | Global request body size cap (413) | BACKLOG | P3 | api, security | 0 | 2026-11-30 |
 | ADM-062 | Small cleanups: `app_debug`, `sort_clauses`, release 201 in OpenAPI | BACKLOG | P3 | api | 0 | 2026-11-30 |
-| ADM-064 | Accept one-letter ticket ids (F-005, T-012) in release changes | BACKLOG | P3 | api | 0 | 2026-12-06 |
-| ADM-065 | Leave board-only PRs out of the release log changes | BACKLOG | P3 | — | 0 | 2026-12-06 |
+| ADM-064 | Accept one-letter ticket ids (F-005, T-012) in release changes | PLANNING | P3 | api | 0 | 2026-12-06 |
+| ADM-065 | Leave board-only PRs out of the release log changes | PLANNING | P3 | — | 0 | 2026-12-06 |
 | USR-43 | Expose `X-Request-ID` in identity CORS | BACKLOG | P3 | api, auth, security | 0 | 2026-11-30 |
 | USR-44 | Send identity emails as HTML in the mmlabs landing-page style | DONE | P2 | security | 0 | 2026-12-02 |
 
