@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | IN_PROGRESS |
 | Priority | P3 |
 | Size | XS |
 | Areas | — |
@@ -50,6 +50,7 @@ the board. They clutter a release's change list and duplicate the real feature P
 - Manual: run the script for simap `v0.2.18` (10 changes today, 1 of them `chore: board`) → 9.
 
 ## Notes / answers from Ming
+- Plan approved (2026-12-06, batch 2026-12-06-1): Ming said "chạy luôn" (run it now) for the batch; Gate `none`, no blocking questions.
 - 2026-12-06 (chat): Ming agreed to create this ticket.
 
 ## Handoff

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | IN_PROGRESS |
 | Priority | P3 |
 | Size | XS |
 | Areas | api |
@@ -57,6 +57,7 @@ records its PRs without a ticket id. Accept a one-letter prefix so every app's r
 - API: one write with `F-005` → 201, `f-005` → 422 (`test_releases_write_api.py`).
 
 ## Notes / answers from Ming
+- Plan approved (2026-12-06, batch 2026-12-06-1): Ming said "chạy luôn" (run it now) for the batch; Gate `none`, no blocking questions.
 - 2026-12-06 (chat): Ming agreed to create this ticket after the release-log rollout showed TuDoCuaTui
   PRs without ticket ids; it changes the OQ45 grammar.
 
