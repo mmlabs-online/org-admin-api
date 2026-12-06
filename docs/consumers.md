@@ -709,7 +709,23 @@ async function stripExif(file) {
 | 429 `rate_limited` | both | Wait `Retry-After` seconds, then retry. |
 | 429 `attachment_upload_busy` | upload | The server is handling too many uploads right now (`Retry-After: 5`): wait, then retry. |
 | 429 `bug_report_daily_limit` / `bug_report_open_limit` | submit | Too many reports (`details.limit` for the open limit): tell the user, do not retry now. |
-| 503 `attachment_storage_unavailable` | upload | Retry only when `details.retryable` is true, after `Retry-After`. |
+| 503 `attachment_storage_unavailable` | upload | Image storage is down or switched off; the report itself is saved. See "503 on upload" below. |
+
+#### 503 on upload
+
+503 `attachment_storage_unavailable` is part of the upload contract (ADR-0023): the server could
+not store the image, and the report is unaffected. Read `details.retryable`:
+
+- **`true`, with `Retry-After: 30`**: storage is briefly unavailable or busy (timeout, outage,
+  rate limit). Retry the same file after `Retry-After` seconds while the upload window is open;
+  after 2–3 tries give up on that file.
+- **`false`, no `Retry-After`**: retrying will not help: attachments are switched off on the
+  server, or storage refused for a reason staff must fix (credentials, quota). Do not retry, and
+  skip the remaining files of that report (they will fail the same way). Show for example
+  "Report sent. Screenshots could not be attached right now." and do not offer a retry button.
+
+A 503 with any other code (`service_unavailable`), or one without the API's error envelope, comes
+from elsewhere (gateway, deploy): treat it like a network error.
 
 ### When one file fails
 
