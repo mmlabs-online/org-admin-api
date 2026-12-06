@@ -70,6 +70,7 @@ you have them, `ticket_id` (from the PR title/branch) and `risk`. Example item:
 
 With `gh`: `gh pr list --state merged --search "merged:>=<previous release date>" --json url,title`
 then map `url` to `pr_url`. Keep to 200 items; send the PR **title only**.
+PRs whose title starts with `chore: board` or `chore: batch` (project bookkeeping) are not listed; the CI script skips them.
 
 ### PII rule
 
