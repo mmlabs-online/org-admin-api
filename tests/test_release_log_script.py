@@ -59,6 +59,26 @@ def test_change_item_cleans_title_and_reads_ticket_and_risk() -> None:
     assert "ticket_id" not in rl.change_item({**_PR, "title": "bump deps"})
 
 
+def test_change_item_one_letter_ticket_ids() -> None:
+    def item(title: str, n: int = 1) -> dict[str, Any]:
+        url = f"https://github.com/mmlabs-online/x/pull/{n}"
+        found = rl.change_item({**_PR, "html_url": url, "title": title})
+        assert found is not None
+        return found  # type: ignore[no-any-return]
+
+    assert item("F-005.2: wardrobe filters")["ticket_id"] == "F-005"
+    assert item("T-012: tidy")["ticket_id"] == "T-012"
+    assert "ticket_id" not in item("bump deps")
+    body = rl.build_body(
+        sha="a" * 40,
+        images=[("mingming21400/simap", "sha256:" + "b" * 64)],
+        changes=[item("F-005.2: wardrobe filters"), item("T-012: tidy", 2)],
+        deployment_pr=None,
+        has_migrations=None,
+    )
+    ReleasePut.model_validate_json(json.dumps(body))
+
+
 def test_change_item_skips_unmerged_foreign_or_empty() -> None:
     assert rl.change_item({**_PR, "merged_at": None}) is None
     assert rl.change_item({**_PR, "html_url": "https://github.com/other/x/pull/1"}) is None

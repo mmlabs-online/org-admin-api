@@ -167,9 +167,20 @@ def test_title_strip_and_bounds() -> None:
 
 
 def test_ticket_id_and_risk_formats() -> None:
-    for ok in ("ADM-1", "USR-05a", "A1-123456", "BUG-001"):
+    for ok in ("F-005", "T-012", "A-1", "ADM-1", "USR-05a", "A1-123456", "BUG-001"):
         assert parse(body(changes=[change(ticket_id=ok)]))
-    for no in ("adm-1", "A-1", "ADM1", "ADM-1234567", "ADM-1\n", "ADM-1A", "ABCDEFGHIJK-1"):
+    for no in (
+        "adm-1",
+        "f-005",
+        "-005",
+        "F005",
+        "F-",
+        "ADM1",
+        "ADM-1234567",
+        "ADM-1\n",
+        "ADM-1A",
+        "ABCDEFGHIJK-1",
+    ):
         assert bad(body(changes=[change(ticket_id=no)]))
     assert bad(body(changes=[change(risk="critical")]))
     assert parse(body(changes=[change(ticket_id=None, risk=None)]))

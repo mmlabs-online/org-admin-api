@@ -27,7 +27,7 @@ PR_URL_RE = re.compile(
     r"https://github\.com/mmlabs-online/[A-Za-z0-9_.-]{1,100}/pull/[1-9][0-9]{0,9}"
 )
 SUBJECT_PR_RE = re.compile(r"^Merge pull request #([1-9][0-9]*) |\(#([1-9][0-9]*)\)$")
-TICKET_RE = re.compile(r"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{1,9}-[0-9]{1,6}[a-z]?)(?![A-Za-z0-9])")
+TICKET_RE = re.compile(r"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{0,9}-[0-9]{1,6}[a-z]?)(?![A-Za-z0-9])")
 RISKS = ("low", "medium", "high")
 DISALLOWED = frozenset({"Cc", "Cf", "Zl", "Zp", "Co", "Cs", "Cn"})  # org-admin-api app/core/text.py
 MAX_CHANGES = 200

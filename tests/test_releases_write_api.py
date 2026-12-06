@@ -113,6 +113,21 @@ async def _mark(db: AsyncSession, env: Env, status: str, **fields: Any) -> None:
 # --- outcomes ------------------------------------------------------------------
 
 
+async def test_ticket_id_one_letter_prefix_201(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    env = await _env(db_session)
+    resp = await _put(
+        client, env, body(changes=[{"pr_url": PR1, "title": "t", "ticket_id": "F-005"}])
+    )
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["changes"][0]["ticket_id"] == "F-005"
+    resp = await _put(
+        client, env, body(changes=[{"pr_url": PR1, "title": "t", "ticket_id": "f-005"}])
+    )
+    assert resp.status_code == 422, resp.text
+
+
 async def test_create_201_pending(client: AsyncClient, db_session: AsyncSession) -> None:
     env = await _env(db_session)
     resp = await _put(client, env)
