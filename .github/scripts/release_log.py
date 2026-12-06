@@ -27,7 +27,8 @@ PR_URL_RE = re.compile(
     r"https://github\.com/mmlabs-online/[A-Za-z0-9_.-]{1,100}/pull/[1-9][0-9]{0,9}"
 )
 SUBJECT_PR_RE = re.compile(r"^Merge pull request #([1-9][0-9]*) |\(#([1-9][0-9]*)\)$")
-TICKET_RE = re.compile(r"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{1,9}-[0-9]{1,6}[a-z]?)(?![A-Za-z0-9])")
+TICKET_RE = re.compile(r"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{0,9}-[0-9]{1,6}[a-z]?)(?![A-Za-z0-9])")
+BOOKKEEPING_RE = re.compile(r"chore:\s*(board|batch)\b", re.IGNORECASE)
 RISKS = ("low", "medium", "high")
 DISALLOWED = frozenset({"Cc", "Cf", "Zl", "Zp", "Co", "Cs", "Cn"})  # org-admin-api app/core/text.py
 MAX_CHANGES = 200
@@ -63,6 +64,11 @@ def clean_title(title: str) -> str:
     text = unicodedata.normalize("NFC", title)
     text = "".join(ch for ch in text if unicodedata.category(ch) not in DISALLOWED)
     return text.strip()[:MAX_TITLE].strip()
+
+
+def is_bookkeeping(pr: dict[str, Any]) -> bool:
+    """Board/batch bookkeeping PRs (`chore: board ...`, `chore: batch ...`) are not changes."""
+    return BOOKKEEPING_RE.match(clean_title(pr.get("title") or "")) is not None
 
 
 def change_item(pr: dict[str, Any]) -> dict[str, Any] | None:
@@ -142,8 +148,12 @@ def main() -> int:
     span = f"{prev}..{args.sha}" if prev else args.sha
     subjects = run("git", "log", "--first-parent", "--format=%s", span).splitlines()
     changes = []
+    skipped = 0
     for number in pr_numbers(subjects)[:MAX_CHANGES]:
         pr = fetch_pr(args.repo, number)
+        if pr and is_bookkeeping(pr):
+            skipped += 1
+            continue
         item = change_item(pr) if pr else None
         if item:
             changes.append(item)
@@ -162,7 +172,10 @@ def main() -> int:
     )
     with open(args.out, "w", encoding="utf-8") as handle:
         json.dump(body, handle)
-    print(f"release log: {args.tag}, {len(changes)} change(s) since {prev or 'the first commit'}")
+    print(
+        f"release log: {args.tag}, {len(changes)} change(s) since {prev or 'the first commit'}, "
+        f"{skipped} board/batch PR(s) skipped"
+    )
     return 0
 
 

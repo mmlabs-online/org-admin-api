@@ -44,7 +44,7 @@ DEPLOY_RUN_URL_FULL = re.compile(
     r"https://github\.com/mmlabs-online/deployment/actions/runs/[1-9][0-9]{0,19}"
     r"(/attempts/[1-9][0-9]{0,2})?"
 )
-_TICKET_ID = re.compile(r"[A-Z][A-Z0-9]{1,9}-[0-9]{1,6}[a-z]?")
+_TICKET_ID = re.compile(r"[A-Z][A-Z0-9]{0,9}-[0-9]{1,6}[a-z]?")
 # Docker repository name: optional registry host (with optional port), then path components.
 _COMPONENT = r"[a-z0-9]+(?:(?:\.|_|__|-+)[a-z0-9]+)*"
 _HOST = r"(?:[a-z0-9]|[a-z0-9][a-z0-9-]*[a-z0-9])(?:\.(?:[a-z0-9]|[a-z0-9][a-z0-9-]*[a-z0-9]))*"

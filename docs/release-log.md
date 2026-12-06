@@ -49,7 +49,7 @@ record, and a late app write enriches it (see "Idempotency").
 | `changes` | array | no (default `[]`) | at most 200 items, unique `pr_url` |
 | `changes[].pr_url` | string | yes | `https://github.com/mmlabs-online/<repo>/pull/<n>` |
 | `changes[].title` | string | yes | 1 to 200 chars after cleanup (control characters are stripped) |
-| `changes[].ticket_id` | string or null | no | like `ADM-123` |
+| `changes[].ticket_id` | string or null | no | like `ADM-123` or `F-005` (prefix 1-10 capitals or digits, starting with a capital) |
 | `changes[].risk` | `low`, `medium`, `high` or null | no | |
 | `deployment_pr` | string or null | no | `https://github.com/mmlabs-online/deployment/pull/<n>` |
 | `has_migrations` | boolean or null | no | |
@@ -70,6 +70,7 @@ you have them, `ticket_id` (from the PR title/branch) and `risk`. Example item:
 
 With `gh`: `gh pr list --state merged --search "merged:>=<previous release date>" --json url,title`
 then map `url` to `pr_url`. Keep to 200 items; send the PR **title only**.
+PRs whose title starts with `chore: board` or `chore: batch` (project bookkeeping) are not listed; the CI script skips them.
 
 ### PII rule
 
