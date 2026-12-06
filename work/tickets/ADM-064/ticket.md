@@ -11,7 +11,7 @@
 | Needs Ming | — (spec change approved in chat, 2026-12-06; see Notes) |
 | Attempts | 0 |
 | Created | 2026-12-06 |
-| Claimed by | claude@2026-12-06T11:01Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -62,3 +62,4 @@ records its PRs without a ticket id. Accept a one-letter prefix so every app's r
   PRs without ticket ids; it changes the OQ45 grammar.
 
 ## Handoff
+- 2026-12-06 (claude, batch 2026-12-06-1): plan (planner, sonnet) → implement attempt 1 (implementer, 1888be4) → review PASS (reviewer, sonnet; full pytest 4749 passed) + security review PASS (appsec-engineer, no 🔴/🟡). Agent calls: 4 (planner, implementer, reviewer, appsec). Real tier: medium (with ADM-065, `.github/` path). Shared PR with ADM-065 from `claude/cool-curie-lxye91`; Ming merges. `make check` red only on the pre-existing kit-managed `.github/scripts/risk_tier.py` ruff errors (also red on main). Follow-ups: copy `release_log.py` to simap, TuDoCuaTui, ricotdin, admin-pan; fix `risk_tier.py` in spaceM project-kit.

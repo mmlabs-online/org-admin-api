@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | REVIEW |
+| State | DONE |
 | Priority | P3 |
 | Size | XS |
 | Areas | — |
@@ -11,7 +11,7 @@
 | Needs Ming | — |
 | Attempts | 0 |
 | Created | 2026-12-06 |
-| Claimed by | claude@2026-12-06T11:01Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -54,3 +54,4 @@ the board. They clutter a release's change list and duplicate the real feature P
 - 2026-12-06 (chat): Ming agreed to create this ticket.
 
 ## Handoff
+- 2026-12-06 (claude, batch 2026-12-06-1): plan (planner, sonnet) → implement attempt 1 (implementer, 6751dfe) → review PASS (reviewer, sonnet; full pytest 4751 passed) + security review PASS (appsec-engineer, no 🔴/🟡; accepted-as-designed note: a real change titled `chore: board…` is left out). Agent calls: 4. Shared PR with ADM-064; Ming merges. Follow-ups: copy `release_log.py` to the app repos (with ADM-064); optional file-based skip (only PRs touching `work/**`).
