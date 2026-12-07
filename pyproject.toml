@@ -30,7 +30,8 @@ dev = [
 line-length = 100
 target-version = "py312"
 # Ticket folders hold agent output saved verbatim (plans, reviews); never reformat it.
-extend-exclude = ["work"]
+# `risk_tier.py` is owned by the spaceM project-kit (`.claude/kit.lock`): /apply-kit overwrites it.
+extend-exclude = ["work", ".github/scripts/risk_tier.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "SIM", "RUF"]
