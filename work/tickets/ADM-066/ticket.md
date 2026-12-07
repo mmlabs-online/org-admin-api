@@ -65,3 +65,4 @@ Add the deploy-report step (warning only, `if: always()`, `continue-on-error: tr
 ## Handoff
 - 2026-12-07 — claude — BACKLOG; created from the release-log audit: only deploy-simap, deploy-org-admin-api,
   deploy-ricotdin-v2 and deploy-tudocuatui report today; deploy-admin-pan v0.1.7 (2026-12-06) sent nothing.
+- 2026-12-07 — claude (from USR-45) — note only: app `mail-service` is registered by Ming in M-16 (after USR-45 deploys); until then its deploy report has no app row.

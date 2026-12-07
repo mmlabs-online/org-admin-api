@@ -41,3 +41,4 @@ ADR-0022; CLAUDE.md R3 class 4 (per-IP limit before auth). ADM-042 security-revi
 - 2026-11-30 (Ming, chat): P2 → P1, runs before ADM-052..055.
 
 ## Handoff
+- 2026-12-07 — claude (from USR-45) — note only: USR-45 added a second class-4 dependency (`RequireServiceCredential`) sharing `AppCredentialAuth._authenticate` in `app/modules/app_credentials/deps.py`. Put the non-counting failure-bucket pre-check in `_authenticate` so both dependencies get it (USR-45 appsec 💭3).
