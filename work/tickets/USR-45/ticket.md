@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | IN_PROGRESS |
 | Priority | P1 |
 | Size | M |
 | Areas | api, auth, security, db |
@@ -79,7 +79,7 @@ MAIL-006 and any public deployment of mail-service.
 - API tests per criterion; route-class registry test; migration round-trip.
 
 ## Notes / answers from Ming
-- Waiting for Ming: plan approval (High tier) — batch 2026-12-07-1 questions 1–2.
+- Plan approved (2026-12-07, batch 2026-12-07-1) — Ming: "duyệt hết, mặc định". Q1 (spec scope, ADR-0031, `admin` may hold `mail:send`): yes. Q2 (mail-service contract: stale-on-error ≤ 15 min, 60 s negative cache, non-200 = `auth_unavailable`; MAIL-006 follow-up): yes.
 - 2026-12-07 (orchestrator): created from spaceM#81 at Ming's request ("kết nối repo org-admin-api rồi tạo ticket run
   bên đó"). Kept as one ticket (M): the scope and the endpoint share one migration and one ADR.
 
