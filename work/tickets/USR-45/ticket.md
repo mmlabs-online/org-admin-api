@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | DONE |
+| State | MERGED |
 | Priority | P1 |
 | Size | M |
 | Areas | api, auth, security, db |
@@ -86,3 +86,4 @@ MAIL-006 and any public deployment of mail-service.
 ## Handoff
 - 2026-12-07 — claude — BLOCKED (plan approval). Done: 4 consults (api-platform, identity-access, security-architect, database-optimizer), plan READY, tier high. Next: build after "Plan approved". Gotchas: main CI red on ruff for kit-owned `.github/scripts/risk_tier.py` (separate fix PR); `.env.example` is deny-listed for agents.
 - 2026-12-07 — claude — DONE. Attempt 1: implementer (sonnet), reviewer PASS (opus), appsec no 🔴 (opus). After review the orchestrator fixed 🟡 R3 text in CLAUDE.md and 🟡 the "token never logged" test (loggers disabled by Alembic fileConfig; now re-enabled in the test and the log line asserted). Follow-ups: spaceM#111 (mail-service contract), #112 (admin-pan scopes), #113 (caplog blind after fileConfig), #114 (422 key-name echo, rollback note). Ming: M-16 register `mail-service` + issue keys after deploy; M-17 add 6 `CREDENTIAL_INTROSPECT_*` names to `.env.example`. Agents: 4 consults, planner, implementer, reviewer, appsec = 8 calls.
+- 2026-12-07 — claude — MERGED by Ming (PR #126). Next: deploy (migrate first), then M-16 and M-17.
