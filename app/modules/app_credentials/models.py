@@ -23,6 +23,11 @@ class AppCredentialScope(StrEnum):
     USAGE_READ = "usage:read"
     USAGE_WRITE = "usage:write"
     LIMITS_WRITE = "limits:write"  # issuance refused until ADM-044
+    MAIL_SEND = "mail:send"  # accepted on no route; only introspected (USR-45, ADR-0031)
+    CREDENTIALS_INTROSPECT = "credentials:introspect"  # mail-service app only (USR-45)
+
+
+MAIL_SERVICE_APP_KEY = "mail-service"
 
 
 # Runtime scopes: no app lock, throttled `last_used_at` (ADR-0022 §3, ADR-0025).
@@ -32,6 +37,8 @@ RUNTIME_SCOPES = frozenset(
         AppCredentialScope.USAGE_READ,
         AppCredentialScope.USAGE_WRITE,
         AppCredentialScope.LIMITS_WRITE,
+        AppCredentialScope.MAIL_SEND,
+        AppCredentialScope.CREDENTIALS_INTROSPECT,
     }
 )
 
@@ -45,7 +52,7 @@ class AppCredential(UUIDPkMixin, Base):
         CheckConstraint("octet_length(secret_hash) = 32", name="secret_hash_length"),
         CheckConstraint(
             "scope IN ('manifest', 'releases', 'org-members:read', 'usage:read', 'usage:write', "
-            "'limits:write')",
+            "'limits:write', 'mail:send', 'credentials:introspect')",
             name="scope_valid",
         ),
         Index("ix_app_credentials_app_id_created_at", "app_id", "created_at"),

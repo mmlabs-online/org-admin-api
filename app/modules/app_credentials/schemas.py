@@ -32,3 +32,17 @@ class AppCredentialIssue(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     scope: AppCredentialScope = AppCredentialScope.MANIFEST
+
+
+class CredentialIntrospect(BaseModel):
+    """Body of the introspection call: any string is accepted, never validated further."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    token: str
+
+
+class CredentialIntrospection(BaseModel):
+    active: bool
+    app_key: str | None = None
+    scope: str | None = None

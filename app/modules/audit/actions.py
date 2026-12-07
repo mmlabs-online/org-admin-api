@@ -62,6 +62,7 @@ class AuditAction(StrEnum):
     APP_JOIN_REQUEST_CANCELLED = "app.join_request_cancelled"
     APP_CREDENTIAL_ISSUED = "app_credential.issued"
     APP_CREDENTIAL_REVOKED = "app_credential.revoked"
+    APP_CREDENTIAL_INTROSPECTED = "app_credential.introspected"
     DEPLOYER_CREDENTIAL_ISSUED = "deployer_credential.issued"
     DEPLOYER_CREDENTIAL_REVOKED = "deployer_credential.revoked"
     APP_MANIFEST_SYNCED = "app.manifest_synced"

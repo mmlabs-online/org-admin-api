@@ -31,7 +31,7 @@ router = APIRouter(prefix="/apps", tags=["app-credentials"], dependencies=[Depen
         "admin:apps:write",
         errors={
             404: "Unknown app",
-            409: "admin app (manifest scope), disabled app or credential limit per scope (details)",
+            409: "admin_app, scope_not_allowed_for_app, disabled app or credential limit (details)",
         },
         requires_super="always",
     ),

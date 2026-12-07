@@ -11,13 +11,19 @@ from typing import Annotated
 
 from fastapi import Depends, Request, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import SessionDep
 from app.core.errors import PermissionDeniedError, UnauthorizedError
 from app.core.rate_limit import FailureScope, enforce_failure_limit
-from app.modules.app_credentials.models import RUNTIME_SCOPES, AppCredentialScope
+from app.modules.app_credentials.models import (
+    MAIL_SERVICE_APP_KEY,
+    RUNTIME_SCOPES,
+    AppCredentialScope,
+)
 from app.modules.app_credentials.service import AppCredentialService, AuthenticatedApp
 from app.modules.audit.actions import AuditAction
+from app.modules.audit.context import AuditContext
 from app.modules.audit.deps import AuditContextDep
 
 app_credential_scheme = HTTPBearer(
@@ -25,8 +31,8 @@ app_credential_scheme = HTTPBearer(
 )
 
 
-class RequireAppCredential:
-    """One scope, or a set of scopes of which the key must hold one (all runtime scopes)."""
+class AppCredentialAuth:
+    """Shared constructor and `_authenticate` of the class-4 (a) dependencies (USR-45, D-1)."""
 
     def __init__(
         self,
@@ -45,6 +51,32 @@ class RequireAppCredential:
         self.lock = lock
         self.failed_auth_scope = failed_auth_scope
 
+    async def _authenticate(
+        self,
+        request: Request,
+        raw: str | None,
+        path_key: str,
+        session: AsyncSession,
+        ctx: AuditContext,
+    ) -> AuthenticatedApp:
+        try:
+            return await AppCredentialService(session).authenticate(
+                raw,
+                path_key,
+                scope=self.scopes,
+                denied_action=self.denied_action,
+                ctx=ctx,
+                lock=self.lock,
+            )
+        except (UnauthorizedError, PermissionDeniedError):
+            if self.failed_auth_scope is not None:
+                enforce_failure_limit(request, self.failed_auth_scope)  # 429 replaces the error
+            raise
+
+
+class RequireAppCredential(AppCredentialAuth):
+    """One scope, or a set of scopes of which the key must hold one (all runtime scopes)."""
+
     async def __call__(
         self,
         request: Request,
@@ -56,19 +88,23 @@ class RequireAppCredential:
         ],
     ) -> AuthenticatedApp:
         raw = None if credentials is None else credentials.credentials
-        try:
-            return await AppCredentialService(session).authenticate(
-                raw,
-                key,
-                scope=self.scopes,
-                denied_action=self.denied_action,
-                ctx=ctx,
-                lock=self.lock,
-            )
-        except (UnauthorizedError, PermissionDeniedError):
-            if self.failed_auth_scope is not None:
-                enforce_failure_limit(request, self.failed_auth_scope)  # 429 replaces the error
-            raise
+        return await self._authenticate(request, raw, key, session, ctx)
+
+
+class RequireServiceCredential(AppCredentialAuth):
+    """Path-less route: the app is fixed by the server (mail-service, ADR-0031 §2)."""
+
+    async def __call__(
+        self,
+        request: Request,
+        session: SessionDep,
+        ctx: AuditContextDep,
+        credentials: Annotated[
+            HTTPAuthorizationCredentials | None, Security(app_credential_scheme)
+        ],
+    ) -> AuthenticatedApp:
+        raw = None if credentials is None else credentials.credentials
+        return await self._authenticate(request, raw, MAIL_SERVICE_APP_KEY, session, ctx)
 
 
 AppCredentialDep = Annotated[
@@ -142,6 +178,17 @@ UsageRefundCredentialDep = Annotated[
             AuditAction.USAGE_REFUNDED,
             lock=False,
             failed_auth_scope="usage_auth_failed",
+        )
+    ),
+]
+IntrospectCredentialDep = Annotated[
+    AuthenticatedApp,
+    Depends(
+        RequireServiceCredential(
+            AppCredentialScope.CREDENTIALS_INTROSPECT,
+            AuditAction.APP_CREDENTIAL_INTROSPECTED,
+            lock=False,
+            failed_auth_scope="credential_introspect_auth_failed",
         )
     ),
 ]
