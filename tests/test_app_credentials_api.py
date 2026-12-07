@@ -313,6 +313,69 @@ async def test_issue_manifest_for_admin_app_still_409(
             assert resp.json()["error"]["details"][0]["reason"] == "admin_app"
 
 
+async def _issue(
+    make_client: MakeClient, db: AsyncSession, app_key: str, scope: str
+) -> tuple[int, str]:
+    actor = await make_user(db)
+    async with make_client(admin_permissions=SUPER, admin_user=actor) as client:
+        resp = await client.post(_url(app_key), json={"scope": scope})
+    reason = resp.json()["error"]["details"][0]["reason"] if resp.status_code == 409 else ""
+    return resp.status_code, reason
+
+
+async def test_issue_mail_send_for_normal_app_201(
+    make_client: MakeClient, db_session: AsyncSession
+) -> None:
+    app = await _app(db_session)
+    assert await _issue(make_client, db_session, app.key, "mail:send") == (201, "")
+
+
+async def test_issue_mail_send_for_admin_app_201(
+    make_client: MakeClient, db_session: AsyncSession
+) -> None:
+    assert await _issue(make_client, db_session, "admin", "mail:send") == (201, "")
+
+
+async def test_issue_introspect_for_mail_service_201(
+    make_client: MakeClient, db_session: AsyncSession
+) -> None:
+    await make_app(db_session, "mail-service")
+    status, _ = await _issue(make_client, db_session, "mail-service", "credentials:introspect")
+    assert status == 201
+
+
+async def test_issue_introspect_for_other_app_409(
+    make_client: MakeClient, db_session: AsyncSession
+) -> None:
+    app = await _app(db_session)
+    assert await _issue(make_client, db_session, app.key, "credentials:introspect") == (
+        409,
+        "scope_not_allowed_for_app",
+    )
+    assert await _creds(db_session, app.id) == []
+
+
+async def test_issue_introspect_for_admin_app_409(
+    make_client: MakeClient, db_session: AsyncSession
+) -> None:
+    assert await _issue(make_client, db_session, "admin", "credentials:introspect") == (
+        409,
+        "admin_app",
+    )
+
+
+async def test_mail_send_credential_limit_per_scope(
+    make_client: MakeClient, db_session: AsyncSession
+) -> None:
+    app = await _app(db_session)
+    for _ in range(2):
+        assert (await _issue(make_client, db_session, app.key, "mail:send"))[0] == 201
+    assert await _issue(make_client, db_session, app.key, "mail:send") == (
+        409,
+        "credential_limit",
+    )
+
+
 async def test_limit_is_per_scope(make_client: MakeClient, db_session: AsyncSession) -> None:
     actor = await make_user(db_session)
     app = await _app(db_session)

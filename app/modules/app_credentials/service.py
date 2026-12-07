@@ -20,7 +20,12 @@ from app.modules.app_credentials.errors import (
     AppCredentialMismatchError,
     AppCredentialScopeError,
 )
-from app.modules.app_credentials.models import RUNTIME_SCOPES, AppCredential, AppCredentialScope
+from app.modules.app_credentials.models import (
+    MAIL_SERVICE_APP_KEY,
+    RUNTIME_SCOPES,
+    AppCredential,
+    AppCredentialScope,
+)
 from app.modules.app_credentials.repository import AppCredentialRepository
 from app.modules.audit import diff
 from app.modules.audit.actions import AuditAction, AuditOutcome, AuditTarget
@@ -34,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 MAX_ACTIVE = 2  # rotation overlap (ADR-0016 §3)
 RUNTIME_TOUCH_INTERVAL_SECONDS = 60  # ADR-0022 §3
+_ADMIN_SCOPES = frozenset({AppCredentialScope.RELEASES, AppCredentialScope.MAIL_SEND})
 _CHALLENGE = {"WWW-Authenticate": 'Bearer realm="app"'}
 
 
@@ -56,6 +62,20 @@ class AuthenticatedApp:
     @property
     def actor(self) -> SystemActor:
         return SystemActor(f"app:{self.app_key}/{self.key_id}", privileged=False)
+
+
+@dataclass(frozen=True)
+class _LookupFailure:
+    reason: str
+    key_id: str | None
+
+
+@dataclass(frozen=True)
+class IntrospectionResult:
+    """An active `mail:send` key (USR-45, ADR-0031): the app it belongs to and its scope."""
+
+    app_key: str
+    scope: str
 
 
 @dataclass(frozen=True)
@@ -119,9 +139,15 @@ class AppCredentialService:
                 AuditAction.APP_CREDENTIAL_ISSUED, exc=exc, actor=actor, ctx=ctx, app_key=key
             )
             raise
-        # Allow-list: only `releases` keys may be issued for `admin` (ADR-0021 §11, ADR-0022 §1).
-        if app.key == ADMIN_APP_KEY and scope != AppCredentialScope.RELEASES:
-            raise _refusal("The admin app has no credentials", "admin_app")
+        # Allow-list for `admin`: `releases` (ADR-0021 §11) and `mail:send` (ADR-0031 §1).
+        if app.key == ADMIN_APP_KEY and scope not in _ADMIN_SCOPES:
+            raise _refusal(
+                "The admin app may hold only releases and mail:send credentials", "admin_app"
+            )
+        if scope == AppCredentialScope.CREDENTIALS_INTROSPECT and app.key != MAIL_SERVICE_APP_KEY:
+            raise _refusal(
+                "This scope is reserved for the mail-service app", "scope_not_allowed_for_app"
+            )
         if app.status == AppStatus.DISABLED.value:
             raise _refusal("The app is disabled", "app_disabled")
         if scope == AppCredentialScope.LIMITS_WRITE:  # until ADM-044 (limits routes)
@@ -152,6 +178,53 @@ class AppCredentialService:
         )
         return IssuedCredential(**_view(key, row).__dict__, credential=raw)
 
+    async def _lookup(self, raw: str | None) -> tuple[AppCredential, App] | _LookupFailure:
+        """Shared by `authenticate` and `introspect`: parse, find, compare the hash, revoked.
+
+        Returns the row and its app, or `(reason, key_id)` of the first failure (R11: the raw
+        value is never formatted into anything).
+        """
+        if raw is None:
+            return _LookupFailure("missing", None)
+        parsed = parse_credential(raw)
+        if parsed is None:
+            return _LookupFailure("malformed", None)
+        key_id, secret = parsed
+        found = await self.repo.get_with_app(key_id)
+        if found is None:
+            return _LookupFailure("unknown", key_id)
+        row, app = found
+        if not hmac.compare_digest(row.secret_hash, secret_hash(secret)):
+            return _LookupFailure("secret", key_id)
+        if row.revoked_at is not None:
+            return _LookupFailure("revoked", key_id)
+        return row, app
+
+    async def introspect(self, caller: AuthenticatedApp, token: str) -> IntrospectionResult | None:
+        """Is `token` an active `mail:send` key of an active app? Never raises, never audits.
+
+        `None` for every other case, with no reason (ADR-0031 §3). Logs key ids only.
+        """
+        found = await self._lookup(token)
+        result: IntrospectionResult | None = None
+        if isinstance(found, _LookupFailure):
+            target = found.key_id
+        else:
+            row, app = found
+            target = row.key_id
+            if app.status == AppStatus.ACTIVE.value and row.scope == AppCredentialScope.MAIL_SEND:
+                await self.repo.touch_last_used_throttled(
+                    row.id, interval_seconds=RUNTIME_TOUCH_INTERVAL_SECONDS
+                )
+                result = IntrospectionResult(app.key, row.scope)
+        logger.info(
+            "app_credential_introspected caller=%s target=%s active=%s",
+            caller.key_id,
+            target or "-",
+            result is not None,
+        )
+        return result
+
     async def authenticate(
         self,
         raw: str | None,
@@ -166,20 +239,11 @@ class AppCredentialService:
 
         Order: 401s, disabled app, other app, wrong scope, then (when `lock`) `confirm`.
         """
-        if raw is None:
-            raise _reject("missing")
-        parsed = parse_credential(raw)
-        if parsed is None:
-            raise _reject("malformed")
-        key_id, secret = parsed
-        found = await self.repo.get_with_app(key_id)
-        if found is None:
-            raise _reject("unknown", key_id)
+        found = await self._lookup(raw)
+        if isinstance(found, _LookupFailure):
+            raise _reject(found.reason, found.key_id)
         row, app = found
-        if not hmac.compare_digest(row.secret_hash, secret_hash(secret)):
-            raise _reject("secret", key_id)
-        if row.revoked_at is not None:
-            raise _reject("revoked", key_id)
+        key_id = row.key_id
         if app.status != AppStatus.ACTIVE.value:
             logger.info("app_credential_denied reason=disabled key_id=%s", key_id)
             raise AppCredentialAppDisabledError("The app is disabled")

@@ -154,6 +154,15 @@ class Settings(BaseSettings):
     # Per-use events are purged after this many days (OQ69, ADM-045); 90 is the floor (ADR-0022).
     usage_event_retention_days: int = Field(default=90, ge=90)
 
+    # Credential introspection for mail-service (USR-45, ADR-0031 §4): per IP before auth, per IP
+    # for failed caller auth, per caller key after auth.
+    credential_introspect_rate_limit: int = Field(default=600, ge=1)
+    credential_introspect_rate_window_seconds: int = Field(default=60, ge=1)
+    credential_introspect_key_rate_limit: int = Field(default=600, ge=1)
+    credential_introspect_key_rate_window_seconds: int = Field(default=60, ge=1)
+    credential_introspect_auth_failed_rate_limit: int = Field(default=20, ge=1)
+    credential_introspect_auth_failed_rate_window_seconds: int = Field(default=60, ge=1)
+
     # Access-token signing (ADR-0005): base64 of a PEM P-256 private key on one line. Required
     # in staging/production; local/test fall back to an ephemeral per-process key.
     jwt_signing_key: SecretStr | None = None

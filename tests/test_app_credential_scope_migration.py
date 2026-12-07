@@ -12,6 +12,7 @@ from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app.modules.app_credentials.models import AppCredentialScope
 from tests.conftest import TEST_DATABASE_URL
 
 PREVIOUS = "d7a3f5b2e801"
@@ -168,3 +169,55 @@ def test_usage_scopes_round_trip() -> None:
     finally:
         command.upgrade(cfg, "head")
         asyncio.run(_run((cleanup, {"ids": [*keys.values(), k_man]})))
+
+
+def test_mail_scopes_round_trip() -> None:
+    """USR-45 migration (`f3a91c5d8e27`): the CHECK takes both scopes; the downgrade deletes
+    those keys (revocation by removal) and keeps the rest."""
+    cfg = _cfg()
+    scopes = ["mail:send", "credentials:introspect"]
+    keys = {s: f"{i}" * 16 for i, s in enumerate(scopes, start=1)}
+    k_man = "3" * 16
+    insert = text(
+        "INSERT INTO app_credentials (id, app_id, key_id, secret_hash, scope) "
+        "SELECT gen_random_uuid(), id, :k, :h, :s FROM apps WHERE key = 'admin'"
+    )
+    cleanup = text("DELETE FROM app_credentials WHERE key_id = ANY(:ids)")
+    try:
+        asyncio.run(
+            _run(
+                *((insert, {"k": k, "h": HASH, "s": s}) for s, k in keys.items()),
+                (insert, {"k": k_man, "h": HASH, "s": "manifest"}),
+            )
+        )
+        command.downgrade(cfg, "e7b2c4f9a316")
+        (rows,) = asyncio.run(_run((_SCOPES, {})))
+        assert dict(rows) == {k_man: "manifest"}
+        try:
+            asyncio.run(_run((insert, {"k": keys["mail:send"], "h": HASH, "s": "mail:send"})))
+            raise AssertionError("the old CHECK accepted mail:send")
+        except Exception as exc:
+            assert "ck_app_credentials_scope_valid" in str(exc)
+        command.upgrade(cfg, "head")
+        asyncio.run(_run((insert, {"k": keys["mail:send"], "h": HASH, "s": "mail:send"})))
+    finally:
+        command.upgrade(cfg, "head")
+        asyncio.run(_run((cleanup, {"ids": [*keys.values(), k_man]})))
+
+
+def test_model_check_matches_db_check() -> None:
+    """`alembic check` does not compare CHECKs: every scope value must be in the DB constraint."""
+    (rows,) = asyncio.run(
+        _run(
+            (
+                text(
+                    "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                    "WHERE conname = 'ck_app_credentials_scope_valid'"
+                ),
+                {},
+            )
+        )
+    )
+    definition = rows[0][0]
+    assert all(f"'{s.value}'" in definition for s in AppCredentialScope)
+    assert definition.count("'::text") == len(AppCredentialScope)

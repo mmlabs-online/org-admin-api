@@ -89,6 +89,7 @@ Scope = Literal[
     "release_deployment",
     "app_org_members",
     "usage",
+    "credential_introspect",
     "verify_email",
     "verify_email_resend",
     "forgot",
@@ -134,6 +135,9 @@ _LIMITS: dict[str, Callable[[Settings], RateLimit]] = {
         s.app_org_members_rate_limit, s.app_org_members_rate_window_seconds
     ),
     "usage": lambda s: RateLimit(s.usage_rate_limit, s.usage_rate_window_seconds),
+    "credential_introspect": lambda s: RateLimit(
+        s.credential_introspect_rate_limit, s.credential_introspect_rate_window_seconds
+    ),
     "verify_email": lambda s: RateLimit(
         s.verify_email_rate_limit, s.verify_email_rate_window_seconds
     ),
@@ -163,13 +167,16 @@ def rate_limit(scope: Scope) -> Any:
     return Depends(dep)
 
 
-SubjectScope = Literal["app_org_members_key", "usage_key"]
+SubjectScope = Literal["app_org_members_key", "usage_key", "credential_introspect_key"]
 
 _SUBJECT_LIMITS: dict[str, Callable[[Settings], RateLimit]] = {
     "app_org_members_key": lambda s: RateLimit(
         s.app_org_members_key_rate_limit, s.app_org_members_key_rate_window_seconds
     ),
     "usage_key": lambda s: RateLimit(s.usage_key_rate_limit, s.usage_key_rate_window_seconds),
+    "credential_introspect_key": lambda s: RateLimit(
+        s.credential_introspect_key_rate_limit, s.credential_introspect_key_rate_window_seconds
+    ),
 }
 
 
@@ -184,11 +191,15 @@ def enforce_subject_limit(request: Request, scope: SubjectScope, subject: str) -
         raise RateLimitedError(retry_after)
 
 
-FailureScope = Literal["usage_auth_failed"]
+FailureScope = Literal["usage_auth_failed", "credential_introspect_auth_failed"]
 
 _FAILURE_LIMITS: dict[str, Callable[[Settings], RateLimit]] = {
     "usage_auth_failed": lambda s: RateLimit(
         s.usage_auth_failed_rate_limit, s.usage_auth_failed_rate_window_seconds
+    ),
+    "credential_introspect_auth_failed": lambda s: RateLimit(
+        s.credential_introspect_auth_failed_rate_limit,
+        s.credential_introspect_auth_failed_rate_window_seconds,
     ),
 }
 

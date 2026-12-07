@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | DONE |
 | Priority | P1 |
 | Size | M |
 | Areas | api, auth, security, db |
@@ -12,7 +12,7 @@
 | Attempts | 0 |
 | Created | 2026-12-07 |
 | Claimed by | claude@2026-12-07T04:10:04Z |
-| PR | — |
+| PR | https://github.com/mmlabs-online/org-admin-api/pull/126 |
 
 ## Goal
 mmlabs apps (simap, calechip, and org-admin-api itself for identity mail) authenticate to the shared mail-service with an
@@ -79,9 +79,10 @@ MAIL-006 and any public deployment of mail-service.
 - API tests per criterion; route-class registry test; migration round-trip.
 
 ## Notes / answers from Ming
-- Waiting for Ming: plan approval (High tier) — batch 2026-12-07-1 questions 1–2.
+- Plan approved (2026-12-07, batch 2026-12-07-1) — Ming: "duyệt hết, mặc định". Q1 (spec scope, ADR-0031, `admin` may hold `mail:send`): yes. Q2 (mail-service contract: stale-on-error ≤ 15 min, 60 s negative cache, non-200 = `auth_unavailable`; MAIL-006 follow-up): yes.
 - 2026-12-07 (orchestrator): created from spaceM#81 at Ming's request ("kết nối repo org-admin-api rồi tạo ticket run
   bên đó"). Kept as one ticket (M): the scope and the endpoint share one migration and one ADR.
 
 ## Handoff
 - 2026-12-07 — claude — BLOCKED (plan approval). Done: 4 consults (api-platform, identity-access, security-architect, database-optimizer), plan READY, tier high. Next: build after "Plan approved". Gotchas: main CI red on ruff for kit-owned `.github/scripts/risk_tier.py` (separate fix PR); `.env.example` is deny-listed for agents.
+- 2026-12-07 — claude — DONE. Attempt 1: implementer (sonnet), reviewer PASS (opus), appsec no 🔴 (opus). After review the orchestrator fixed 🟡 R3 text in CLAUDE.md and 🟡 the "token never logged" test (loggers disabled by Alembic fileConfig; now re-enabled in the test and the log line asserted). Follow-ups: spaceM#111 (mail-service contract), #112 (admin-pan scopes), #113 (caplog blind after fileConfig), #114 (422 key-name echo, rollback note). Ming: M-16 register `mail-service` + issue keys after deploy; M-17 add 6 `CREDENTIAL_INTROSPECT_*` names to `.env.example`. Agents: 4 consults, planner, implementer, reviewer, appsec = 8 calls.

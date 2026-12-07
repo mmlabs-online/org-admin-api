@@ -1,5 +1,8 @@
 from fastapi import APIRouter
 
+from app.modules.app_credentials.introspect_router import (
+    router as app_credentials_introspect_router,
+)
 from app.modules.auth.router import router as auth_router
 from app.modules.bug_reports.auth_router import router as bug_report_auth_router
 from app.modules.bug_reports.router import router as bug_report_router
@@ -36,6 +39,7 @@ api_router.include_router(org_app_router)
 api_router.include_router(releases_deployment_router)
 api_router.include_router(usage_metrics_router)
 api_router.include_router(usage_app_router)
+api_router.include_router(app_credentials_introspect_router)
 api_router.include_router(staff_usage_read_router)
 # Public (D17), always mounted; the staff RBAC router is gated in `create_app`.
 api_router.include_router(catalog_router)
