@@ -331,10 +331,23 @@ async def test_token_never_logged_audited_or_echoed(
     secret = "SECRETVALUEFORTEST" + "y" * 25
     token = "mmak_" + "1" * 16 + "_" + secret
     _, other = await _target(db_session, key="simap")
-    with caplog.at_level(logging.DEBUG):
-        await client.post(URL, json={"token": token}, headers=_auth(setup.caller))
-        await client.post(URL, json={"token": token}, headers=_auth(other))  # denied, audited
-        bad = await client.post(URL, json={"token": token, "x": 1}, headers=_auth(setup.caller))
+    # `migrations/env.py` runs `fileConfig`, which disables existing loggers for the test session:
+    # turn the loggers this route writes to back on, or the assertion below proves nothing.
+    loggers = [
+        logging.getLogger(n) for n in ("app.modules.app_credentials.service", "uvicorn.access")
+    ]
+    was_disabled = [lg.disabled for lg in loggers]
+    for lg in loggers:
+        lg.disabled = False
+    try:
+        with caplog.at_level(logging.DEBUG):
+            await client.post(URL, json={"token": token}, headers=_auth(setup.caller))
+            await client.post(URL, json={"token": token}, headers=_auth(other))  # denied, audited
+            bad = await client.post(URL, json={"token": token, "x": 1}, headers=_auth(setup.caller))
+    finally:
+        for lg, disabled in zip(loggers, was_disabled, strict=True):
+            lg.disabled = disabled
+    assert "app_credential_introspected" in caplog.text  # the service logger was captured
     assert secret not in caplog.text
     assert secret not in bad.text
     audit = await db_session.scalars(select(AuditLog).execution_options(populate_existing=True))
