@@ -23,7 +23,7 @@ from app.modules.admin_auth.route_classes import (
     dependant_calls,
     is_bearer_dependant,
 )
-from app.modules.app_credentials.deps import RequireAppCredential
+from app.modules.app_credentials.deps import AppCredentialAuth
 from app.modules.deployer_credentials.codec import new_credential as new_deployer_key
 from app.modules.deployer_credentials.deps import current_deployer
 from app.modules.rbac.schemas import AdminOriginsSet
@@ -70,6 +70,7 @@ USAGE_READ = f"{V1}/apps/{{key}}/usage/users/{{user_id}}"
 USAGE_CONSUME = f"{V1}/apps/{{key}}/usage/consume"
 USAGE_SETTLE = f"{V1}/apps/{{key}}/usage/settle"
 USAGE_REFUND = f"{V1}/apps/{{key}}/usage/refund"
+INTROSPECT = f"{V1}/app-credentials/introspect"  # USR-45, ADR-0031: mail-service only, no {key}
 APP_CREDENTIAL: dict[tuple[str, str], frozenset[str]] = {
     ("PUT", MANIFEST): frozenset({"manifest"}),
     ("PUT", RELEASE_WRITE): frozenset({"releases"}),
@@ -79,6 +80,7 @@ APP_CREDENTIAL: dict[tuple[str, str], frozenset[str]] = {
     ("POST", USAGE_CONSUME): frozenset({"usage:write"}),
     ("POST", USAGE_SETTLE): frozenset({"usage:write"}),
     ("POST", USAGE_REFUND): frozenset({"usage:write"}),
+    ("POST", INTROSPECT): frozenset({"credentials:introspect"}),
 }
 APP_CREDENTIAL_ROUTES = set(APP_CREDENTIAL)
 # Deployer credential (R3 class 4 (b), ADR-0021): exactly one route (ADM-036).
@@ -314,10 +316,10 @@ def test_public_and_cookie_routes_have_no_bearer_guard() -> None:
 
 def test_app_credential_allow_list_is_exact() -> None:
     routes = _api_routes(_app())
-    with_dep: dict[tuple[str, str], RequireAppCredential] = {}
+    with_dep: dict[tuple[str, str], AppCredentialAuth] = {}
     for route, dependant in routes.items():
         for call in dependant_calls(dependant):
-            if isinstance(call, RequireAppCredential):
+            if isinstance(call, AppCredentialAuth):
                 with_dep[route] = call
     assert {r: frozenset(x.value for x in c.scopes) for r, c in with_dep.items()} == (
         APP_CREDENTIAL
@@ -336,6 +338,30 @@ def test_app_credential_allow_list_is_exact() -> None:
         ("POST", USAGE_REFUND),
     ):
         assert with_dep[route].lock is False  # ADR-0022 §3: runtime scopes never lock
+    assert with_dep[("POST", INTROSPECT)].lock is False
+
+
+def test_mail_send_scope_accepted_nowhere() -> None:
+    """ADR-0031 §1: `mail:send` is only ever introspected; no route accepts it."""
+    assert all("mail:send" not in scopes for scopes in APP_CREDENTIAL.values())
+
+
+async def test_mail_send_key_rejected_on_every_route(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    app = await make_app(db_session, "stoktok")
+    _, raw = await make_credential(db_session, app, scope="mail:send")
+    await db_session.commit()
+    for method, path in sorted(APP_CREDENTIAL_ROUTES):
+        resp = await _call(client, method, path, bearer(raw))
+        assert resp.status_code in (401, 403), (method, path)
+        if resp.status_code == 403:
+            assert resp.json()["error"]["code"] in (
+                "app_credential_scope",
+                "app_credential_mismatch",
+            ), (method, path)
+    for method, path in [*BEARER, *sorted(SELF_SCOPED)]:
+        assert (await _call(client, method, path, bearer(raw))).status_code == 401, (method, path)
 
 
 def test_deployer_credential_allow_list_is_exact() -> None:
