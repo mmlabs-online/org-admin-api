@@ -883,3 +883,34 @@ def verify(token: str) -> dict:
 ```
 
 The server's own tests run the same checks (`tests/jwt_verifier.py`).
+
+## Verifying app credentials (mail-service only; USR-45, ADR-0031)
+
+Only the `mail-service` app calls this. Callers of mail-service hold a `mail:send` app credential
+(any enabled app, `admin` included); mail-service cannot verify it alone because keys are stored
+as hashes, so it asks this API. Server-to-server only, no CORS, never cached by this API.
+
+Your key: `credentials:introspect` (issued by staff for the `mail-service` app only), in
+mail-service's runtime deploy environment only.
+
+`POST /api/v1/app-credentials/introspect` with `Authorization: Bearer mmak_...` (your key) and
+`{"token": "mmak_..."}` (at most 1 KiB):
+
+| Status | Body | Meaning |
+|---|---|---|
+| 200 | `{"active": true, "app_key": "...", "scope": "mail:send"}` | an active `mail:send` key of an active app |
+| 200 | `{"active": false}` | anything else (unknown, malformed, wrong secret, revoked, other scope, disabled app, other key type); one body, no reason |
+| 401, 403 | error envelope | your own key is missing, wrong, of another app or scope, or the app is disabled |
+| 411, 413, 415, 422 | error envelope | bad request body |
+| 429 | `rate_limited` | per IP (600/60 s), per key (600/60 s) or failed-auth (20/60 s) limit; honour `Retry-After` |
+
+Obligations for mail-service:
+- Only `200` with `active: true` grants access; `{"active": false}` rejects the caller (401).
+- Check the `mmak_` format locally before calling; never send anything else.
+- Positive cache at most 60 s; negative cache of `active: false` 60 s, keyed by the SHA-256 of the
+  token, bounded size. A revoked key works for at most 60 s plus one request.
+- Any non-200 (401, 403, 429, 5xx, timeout) is "unavailable", never `active: false` and never
+  active: answer `503 auth_unavailable`.
+- Stale-on-error is bounded: a cached positive entry may be served at most 15 min past its expiry
+  while introspection is unavailable, never indefinitely.
+- Apply a per-IP limit before introspecting; keep the introspection key out of logs.
