@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P1 |
 | Size | M |
 | Areas | api, auth, security, db |
@@ -79,7 +79,9 @@ MAIL-006 and any public deployment of mail-service.
 - API tests per criterion; route-class registry test; migration round-trip.
 
 ## Notes / answers from Ming
+- Waiting for Ming: plan approval (High tier) — batch 2026-12-07-1 questions 1–2.
 - 2026-12-07 (orchestrator): created from spaceM#81 at Ming's request ("kết nối repo org-admin-api rồi tạo ticket run
   bên đó"). Kept as one ticket (M): the scope and the endpoint share one migration and one ADR.
 
 ## Handoff
+- 2026-12-07 — claude — BLOCKED (plan approval). Done: 4 consults (api-platform, identity-access, security-architect, database-optimizer), plan READY, tier high. Next: build after "Plan approved". Gotchas: main CI red on ruff for kit-owned `.github/scripts/risk_tier.py` (separate fix PR); `.env.example` is deny-listed for agents.
