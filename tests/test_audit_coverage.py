@@ -1036,6 +1036,8 @@ APP_CREDENTIAL_AUDITED = {
     ("POST", f"{V1}/apps/{{key}}/usage/consume"): {"usage.consumed"},
     ("POST", f"{V1}/apps/{{key}}/usage/settle"): {"usage.settled"},
     ("POST", f"{V1}/apps/{{key}}/usage/refund"): {"usage.refunded"},
+    # Denied caller rows only; an introspection writes no row (ADR-0031 §5).
+    ("POST", f"{V1}/app-credentials/introspect"): {"app_credential.introspected"},
 }
 
 
