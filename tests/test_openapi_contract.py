@@ -666,3 +666,12 @@ def test_every_412_declares_etag() -> None:
     assert len(with_412) >= 5
     for path, method, response in with_412:
         assert "ETag" in response["headers"], (path, method)
+
+
+def test_app_schemas_have_admin_url() -> None:
+    schemas = _schema()["components"]["schemas"]
+    for name in ("AppRead", "AppCreate", "AppUpdate"):
+        prop = schemas[name]["properties"]["admin_url"]
+        assert prop["description"]
+        assert "maxLength" not in json.dumps(prop)
+        assert {"type": "null"} in prop["anyOf"]

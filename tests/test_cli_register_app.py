@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.cli import (
     MSG_ADMIN_APP,
     MSG_ADMIN_PERMISSION,
+    MSG_ADMIN_URL_IN_USE,
     MSG_APP_DISABLED,
     MSG_BAD_ORIGIN,
     MSG_BAD_PERMISSION,
@@ -772,3 +773,28 @@ async def test_member_is_owner_refused(
     await db_session.flush()
     assert await _run(db_session, *_ricotdin("--permission", "ricotdin:a:b")) == 1
     assert capsys.readouterr().err == MSG_MEMBER_IS_OWNER + "\n"
+
+
+async def test_register_refuses_dropping_admin_url_origin(
+    db_session: AsyncSession, capsys: pytest.CaptureFixture[str]
+) -> None:
+    await make_app(db_session, "ricotdin", origins=[PROD, STAGING], admin_url=f"{PROD}/admin")
+    code = await _run(db_session, *_ricotdin(origin=STAGING))
+    assert code == 1
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert err == MSG_ADMIN_URL_IN_USE + "\n"
+    app = await _app(db_session)
+    assert app is not None
+    assert sorted(app.origins) == sorted([PROD, STAGING])
+    assert app.admin_url == f"{PROD}/admin"
+
+
+async def test_register_keeps_admin_url_when_origin_kept(
+    db_session: AsyncSession, capsys: pytest.CaptureFixture[str]
+) -> None:
+    await make_app(db_session, "ricotdin", origins=[PROD, STAGING], admin_url=f"{PROD}/admin")
+    assert await _run(db_session, *_ricotdin(origin=PROD)) == 0
+    app = await _app(db_session)
+    assert app is not None
+    assert app.admin_url == f"{PROD}/admin"

@@ -137,6 +137,8 @@ class App(UUIDPkMixin, TimestampMixin, Base):
     org_owner_role_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     # Designated super-admin role of an org app (USR-38, ADR-0030): privileged by designation.
     super_admin_role_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    # Link to the app's own admin UI (ADM-068); stored normalized, its origin is in `origins`.
+    admin_url: Mapped[str | None] = mapped_column(String(2048))
 
 
 class Permission(UUIDPkMixin, TimestampMixin, Base):

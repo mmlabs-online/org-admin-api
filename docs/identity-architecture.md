@@ -106,6 +106,7 @@ apps               (id, key unique, name, status,
                                        a role with is_admin permissions; USR-06a),
                     org_mode     none|required          default 'none'   (calechip = 'required'),
                     origins      text[]                 (allowed browser origins, CORS/CSRF),
+                    admin_url    varchar(2048) NULL     (link to the app's own admin UI; origin ∈ origins; ADM-068, spec §5.18),
                     created_at, updated_at)
 permissions        (id, app_id, key, description, is_admin bool default false,
                     scope app|org default 'app'  (USR-06c, ADR-0015))              unique (app_id, key)

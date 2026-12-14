@@ -106,6 +106,10 @@ MSG_ORG_MODE = (
     "error: org_mode of an existing app cannot be changed from the CLI; nothing was saved"
 )
 MSG_APP_DISABLED = "error: the app is disabled; nothing was changed"
+MSG_ADMIN_URL_IN_USE = (
+    "error: the app's admin_url uses an origin this change removes; change or clear "
+    "admin_url through the admin API first; nothing was saved"
+)
 MSG_CONFLICT = "error: the app was changed concurrently; nothing was saved, run again"
 MSG_REGISTER_UNEXPECTED = "error: unexpected failure; the registration was not confirmed"
 MSG_DRY_RUN = "dry-run: rolled back, nothing was saved"
@@ -524,6 +528,7 @@ _REASONS = {
     "member_is_org_owner": (MSG_MEMBER_IS_OWNER, EXIT_FAILURE),
     "origin_taken": (MSG_ORIGIN_TAKEN, EXIT_FAILURE),
     "org_mode_change": (MSG_ORG_MODE, EXIT_FAILURE),
+    "admin_url_origin_in_use": (MSG_ADMIN_URL_IN_USE, EXIT_FAILURE),
     "app_disabled": (MSG_APP_DISABLED, EXIT_DISABLED),
 }
 _FIELD_MESSAGES = {
