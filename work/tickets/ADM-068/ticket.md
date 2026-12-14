@@ -11,8 +11,8 @@
 | Needs Ming | Answers to spec §8 OQ97–OQ103 (PLAN uses the proposed defaults if unanswered) |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-14T02:59:42Z |
-| PR | — |
+| Claimed by | — |
+| PR | https://github.com/mmlabs-online/org-admin-api/pull/127 |
 
 ## Goal
 Store and return an optional https link to each app's own admin UI, validated against the app's own origins, so
@@ -86,3 +86,8 @@ Waiting for Ming: plan approval (High tier)
 - Done: consults (db, api, security) saved; plan.md READY; gate plan-approval (High paths `app/modules/rbac/**`, `migrations/**`) → BLOCKED, M-18 added.
 - In progress / next: Ming confirms C1–C9 in plan.md (notably C3 query strings, C4 `admin` app, C5) and writes "Plan approved (YYYY-MM-DD)"; then `/run ADM-068` implements.
 - Gotchas: run on the session branch `claude/sleepy-thompson-nkfcbf` (environment-mandated), not `ticket/ADM-068`; board row not updated on `main` (this session may push only to its branch). Prepare step (DB) skipped — not needed before the gate.
+### 2026-12-14 — claude — DONE
+- Agent calls: 5 since plan approval, tokens ~380k (planner×1 opus 55k, implementer×1 sonnet 87k, reviewer×1 opus 79k, appsec-engineer×1 opus 60k; in/out split not reported)
+- Done: plan amended with Ming's C3/C4; implemented (attempt 1, ac4d6e9); review PASS (make check 4870 passed, alembic check clean); security review PASS; PR https://github.com/mmlabs-online/org-admin-api/pull/127.
+- In progress / next: Ming reviews and merges PR 127; record OQ97–OQ103 answers in spec §8; admin-pan follow-ups.
+- Gotchas: session branch `claude/sleepy-thompson-nkfcbf` (environment-mandated) also carries the spec idea commit, the board row and M-18; board not synced on `main` separately. Local PostgreSQL 16 (no Docker).
