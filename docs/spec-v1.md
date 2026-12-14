@@ -1,6 +1,6 @@
 # org-admin-api — Product spec v1
 
-Status: **Draft** — written while bootstrapping the repo (2026-11-10); §5.9–§5.11 and OQ4–OQ18 added 2026-11-16 for the admin UI `admin-pan`; §5.12 and OQ19–OQ35 (bug reports from apps) added 2026-11-19 and decided the same day (all of OQ19–OQ35 answered by the owner, 2026-11-19; §5.12 is decided v1 scope); §5.13 (release log) and OQ36–OQ49 added 2026-11-19 and decided the same day (all of OQ36–OQ49 answered by the owner, 2026-11-19; §5.13 is decided v1 scope); §5.14 (usage limits and credits per user and app) and OQ51–OQ69 added 2026-11-20 from the owner's idea and answers of 2026-11-18 (OQ51–OQ60 answered by the owner, 2026-11-18; OQ61–OQ69 answered by the owner, 2026-11-20, all proposed defaults accepted; §5.14 is decided v1 scope, its usage routes gated on the ADR-0021 amendment, ADM-041). Everything below is a proposal for the owner to confirm, cut or change, especially §8 Open questions.
+Status: **Draft** — written while bootstrapping the repo (2026-11-10); §5.9–§5.11 and OQ4–OQ18 added 2026-11-16 for the admin UI `admin-pan`; §5.12 and OQ19–OQ35 (bug reports from apps) added 2026-11-19 and decided the same day (all of OQ19–OQ35 answered by the owner, 2026-11-19; §5.12 is decided v1 scope); §5.13 (release log) and OQ36–OQ49 added 2026-11-19 and decided the same day (all of OQ36–OQ49 answered by the owner, 2026-11-19; §5.13 is decided v1 scope); §5.14 (usage limits and credits per user and app) and OQ51–OQ69 added 2026-11-20 from the owner's idea and answers of 2026-11-18 (OQ51–OQ60 answered by the owner, 2026-11-18; OQ61–OQ69 answered by the owner, 2026-11-20, all proposed defaults accepted; §5.14 is decided v1 scope, its usage routes gated on the ADR-0021 amendment, ADM-041); §5.18 (app admin URL, requested by admin-pan) and OQ97–OQ103 added 2026-12-14 (scope decided by the owner through admin-pan Q17–Q21; OQ97–OQ103 open). Everything below is a proposal for the owner to confirm, cut or change, especially §8 Open questions.
 Source of truth for scope: if `CLAUDE.md`, a ticket and this spec disagree on scope, **this spec wins** — flag the conflict.
 
 ## §1 Problem
@@ -59,6 +59,8 @@ Membership (2026-11-11, D8–D10; details in [`identity-architecture.md`](identi
 > 2026-11-26 (owner, requested by simap SIM-043): an `org_mode = required` app may have a per-app super-admin role (e.g. `simap:super-admin`, app scope, staff only) that lets its holder open every org of that app without membership; another app's roles still never enter a token. Scope partly decided: see §5.16.
 
 > 2026-11-19 (USR-24): roles.updated_at now also moves when a role's permission set changes (staff PUT, manifest, default-role rebuild); GET /api/v1/apps/{key}/role-definitions/{role_id} and PUT …/roles/{role_id}/permissions return a strong ETag derived from it; the PUT accepts optional If-Match with the ADM-024 rules (412 precondition_failed with the current ETag, nothing changed); RoleRead gains updated_at.
+
+> 2026-12-14 (requested by admin-pan, spec §5.4.1): apps gain an optional `admin_url` (link to the app's own admin UI), https only, host limited to the app's own `origins`. See §5.18; details open in §8 OQ97–OQ103.
 
 ### §5.4 Audit log
 Append-only record of every mutating admin action: actor, action, target type/id, before/after (or diff), timestamp, request id. Read-only, filterable listing for auditors.
@@ -446,6 +448,29 @@ Origin: §8 OQ3 (staff 2FA) and the USR-39 follow-up (recent re-authentication b
 
 **Success (proposed):** every active `admin:*` holder is enrolled; no admin token is minted for an unenrolled holder after the enforcement date.
 
+### §5.18 App admin URL — link to an app's own admin UI (requested by admin-pan, 2026-12-14; **scope decided by the owner, details open**)
+Origin: admin-pan spec §5.4.1 and the owner's answers Q17–Q21 there (2026-12-14). admin-pan's Apps page gets an "Open admin panel" link per app that opens the app's own admin UI in a new tab. admin-pan must not invent or derive the URL, so this API stores it.
+
+**Problem.** Staff who manage an app in admin-pan cannot jump to that app's own admin screens; the URL lives in people's heads or bookmarks, and admin-pan has no trustworthy source for it.
+
+**Scope (owner, 2026-12-14, via admin-pan Q17–Q21):**
+- A new optional field `admin_url: string | null` on the app. Returned on `AppRead` (`GET /api/v1/apps`, `GET /api/v1/apps/{key}`, and every response that returns `AppRead`); optional on `AppCreate` (absent = `null`); optional on `AppUpdate` (`PATCH /api/v1/apps/{key}`), where an explicit `null` clears it (an exception to `AppUpdate`'s "null only for the role ids" rule) and absent leaves it unchanged. Present in `/openapi.json` with a description.
+- **Validation (owner, Q17 = b):** `https` only; the URL's host must be the host of one of the app's own `origins` (after the change, when the same request also changes `origins`; on create, the request's `origins`); `http://localhost` / `http://127.0.0.1` accepted only outside production; at most 2048 characters. Invalid → 422 in the error envelope with a field-level `details` entry `{"field": "admin_url", "reason": <stable reason>}`. Proposed reasons (PLAN may refine, but they are stable once shipped): `admin_url_invalid` (not an absolute URL, wrong scheme, userinfo, non-ASCII, control characters or whitespace), `admin_url_too_long`, `admin_url_host_not_in_origins`, `admin_url_loopback_not_allowed`.
+- **No reachability check** at write time (owner, Q20): the API never fetches the URL.
+- **Permissions unchanged:** read with `admin:apps:read`; set on create and update with the permission those endpoints already require (`admin:apps:write` in the code today — see OQ103); changing it on the `admin` app needs `admin:*` like every other change to that app (G1).
+- **Audit (R4):** a change writes `before`/`after` `admin_url` in the existing `app.updated` / `app.created` audit entry (the field joins the app audit allowlist); a no-op PATCH writes nothing, as today.
+- Storage: one nullable column on `apps` (migration, R2); no index (never filtered or sorted on).
+
+**Facts that constrain the design (from the code, 2026-12-14):**
+- Origins are stored normalized as `scheme://host[:port]` (ADR-0003 §9, D19): `https://mmlabs.online` or a subdomain on the default port (never `api.mmlabs.online` or its subdomains), or loopback (`localhost`, `127.0.0.1`, `[::1]`) on http or https and any port. Non-ASCII hosts are rejected (punycode only).
+- Loopback origins are ignored in **staging and production** alike (`allowed_origins`), not only in production; the "outside production" wording of Q17 is therefore read as "outside staging and production" unless the owner says otherwise (OQ100).
+- `origins` change through `PATCH /api/v1/apps/{key}`, `POST /api/v1/apps`, the operator CLI `register` (replaces the set) and `set-admin-origins` (the `admin` app only). The manifest `PUT /api/v1/apps/{key}/manifest` cannot change `origins` or `admin_url` (its body forbids extra fields), so it is out of the picture.
+- Apps live in `app/modules/rbac/` (a High path); with the migration, the ticket stops at PLAN for the owner's approval.
+
+**Out of scope:** reachability or health checks of the URL; more than one admin URL per app or per environment; deriving the URL from `origins`; exposing `admin_url` on public endpoints (the role catalog stays as it is); setting it through the manifest or the CLI.
+
+**Success:** every active non-`admin` app that has its own admin UI has `admin_url` set, and admin-pan shows the link without any hard-coded URL.
+
 ### §5.7 Later (not v1)
 _2026-11-21: the app-facing read of an org's members ships as USR-29 (ADR-0025); member management stays Later, except removal of a member by an org owner (USR-30, ADR-0026)._
 Org members view (member management; the read-only staff view of an org's members and invitations ships in v1 as USR-23, owner-approved 2026-11-19), per-org feature flags, announcements, impersonation (heavily audited), webhooks/events to products.
@@ -595,3 +620,12 @@ Staff 2FA (added 2026-11-30, §5.17; all answered by the owner on 2026-11-30):
 - [x] OQ94. Staff 2FA — how often is the factor asked: every login, per device session, or every N hours? Proposed: per device session, at most 12 h old for admin tokens. — **answered (owner, 2026-11-30): proposed default accepted.**
 - [x] OQ95. Staff 2FA — does a §5.16 super-admin org token need a fresh check, and how fresh? Proposed: yes, at most 15 minutes. — **answered (owner, 2026-11-30): proposed default accepted.**
 - [x] OQ96. Staff 2FA — rollout: grace period, and which admin-pan screens must ship first? Proposed: enrolment screen first, then 14 days of grace. — **answered (owner, 2026-11-30): proposed default accepted.**
+
+App admin URL (added 2026-12-14, §5.18; requested by admin-pan, spec §5.4.1, owner answers Q17–Q21 there):
+- [ ] OQ97. Origins removed later: when an `origins` change (PATCH, or CLI `register` / `set-admin-origins`) would leave the stored `admin_url` with a host that is no longer among the app's origins, (a) refuse the change with 409 `conflict`, `details: [{"field": "origins", "reason": "admin_url_origin_in_use"}]`, unless the same PATCH also sets or clears `admin_url`; (b) clear `admin_url` in the same transaction (audited); or (c) keep it (admin-pan would show a link the API would no longer accept on write)? Proposed: (a), the same pattern as `org_mode_in_use` and `super_admin_role_designated`; the CLI prints the refusal and changes nothing.
+- [ ] OQ98. Host match vs. origin match: Q17 says "host". Origins carry scheme and port; for mmlabs hosts they are always `https` on the default port, so only loopback differs. Proposed: the `admin_url`'s normalized origin (`scheme://host[:port]`) must equal one of the app's usable origins, so `https://x.mmlabs.online:8443/…` is refused and a loopback `admin_url` must use the exact port of a registered loopback origin. Alternative: host only, any port.
+- [ ] OQ99. URL shape rules: proposed — userinfo (`user:pass@`) refused; path and query allowed; fragment allowed (hash-routed SPAs); scheme and host lowercased and the default port dropped on store, path and query kept byte for byte (no decoding); non-ASCII anywhere refused (IDN hosts in punycode, path percent-encoded); an empty string is refused (use `null` to clear). Should query strings be refused instead, since the value is shown to every holder of `admin:apps:read` and stored in audit rows (a query could carry a secret)?
+- [ ] OQ100. Loopback environments: Q17 allows `http://localhost` / `127.0.0.1` "only outside production". The code ignores loopback origins in staging and production alike. Proposed: refuse a loopback `admin_url` in staging and production (`admin_url_loopback_not_allowed`), and also accept `https://localhost` and `[::1]` elsewhere, mirroring the origin rules. Confirm staging, and whether `[::1]` / `https://localhost` count.
+- [ ] OQ101. The `admin` app: may it carry an `admin_url` (its admin UI is admin-pan itself, so the link would point at admin-pan)? Proposed: allowed, validated like any app against the `admin` app's origins, changeable only with `admin:*` (G1, unchanged); admin-pan decides whether to show it.
+- [ ] OQ102. Disabled apps: proposed — `admin_url` is kept and returned unchanged when an app is disabled (no clearing); whether to show the link for a disabled app is admin-pan's choice.
+- [ ] OQ103. Permission names: the request names `admin:apps:create` / `admin:apps:update`, but the code guards `POST` and `PATCH /api/v1/apps` with one `admin:apps:write` (there is no create/update split). Proposed: no new permission; `admin_url` follows `admin:apps:write`, as "permissions unchanged" intends. Confirm, and correct admin-pan spec §5.4.1 if it lists the split names.
