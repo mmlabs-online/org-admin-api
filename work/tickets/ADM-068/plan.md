@@ -2,10 +2,9 @@ Status: READY
 
 # Plan — ADM-068: Apps: optional `admin_url` on AppCreate / AppUpdate / AppRead
 
-> **Ming: please confirm at the plan-approval gate.** Spec §8 OQ97–OQ103 are still open. As the ticket says, this
-> plan uses the spec's proposed default for each one. Two of those defaults are **contested by the consultants**:
-> **OQ101** (the `admin` app) and **OQ99** (query strings). For each, the plan gives the default and the one-step delta
-> if you choose the consultants' option. Full list: `## Assumptions` → "Gate confirmations" (C1–C9).
+> **Plan approved by Ming (2026-12-14) with two changes, applied below:** C3 (OQ99) refuse query strings in
+> `admin_url`; C4 (OQ101) forbid `admin_url` on the `admin` app (422 `admin_app_not_allowed`), so C5 is moot. C1, C2
+> and C6–C9 stay as proposed. Full list: `## Assumptions` → "Gate confirmations" (C1–C9).
 
 ## Scope summary
 Spec `docs/spec-v1.md` §5.18 (lines 451-472). Quotes:
@@ -28,18 +27,21 @@ Spec `docs/spec-v1.md` §5.18 (lines 451-472). Quotes:
 - Out of scope: "reachability or health checks …; more than one admin URL …; deriving the URL from `origins`; exposing
   `admin_url` on public endpoints …; setting it through the manifest or the CLI."
 
-Open questions used with their **proposed defaults** (spec §8 lines 624-631):
+Open questions (spec §8 lines 624-631): **proposed defaults**, except OQ99 and OQ101, which Ming decided otherwise
+(ticket notes, 2026-12-14):
 - **OQ97 (a):** an origins change (PATCH, CLI `register` / `set-admin-origins`) that would leave the stored
   `admin_url` without its origin → 409 `conflict`, `details: [{"field": "origins", "reason":
   "admin_url_origin_in_use"}]`, "unless the same PATCH also sets or clears `admin_url`"; "the CLI prints the refusal
   and changes nothing".
 - **OQ98:** "the `admin_url`'s normalized origin (`scheme://host[:port]`) must equal one of the app's usable origins".
-- **OQ99:** "userinfo refused; path and query allowed; fragment allowed; scheme and host lowercased and the default
-  port dropped on store, path and query kept byte for byte (no decoding); non-ASCII anywhere refused …; an empty
-  string is refused (use `null` to clear)".
+- **OQ99:** spec default "userinfo refused; path and query allowed; fragment allowed; scheme and host lowercased and
+  the default port dropped on store, path and query kept byte for byte (no decoding); non-ASCII anywhere refused …;
+  an empty string is refused (use `null` to clear)", **except: query strings refused** (Ming, C3) →
+  `admin_url_invalid`. A `?` inside the fragment is part of the fragment and stays allowed.
 - **OQ100:** "refuse a loopback `admin_url` in staging and production (`admin_url_loopback_not_allowed`), and also
   accept `https://localhost` and `[::1]` elsewhere".
-- **OQ101:** "allowed, validated like any app against the `admin` app's origins, changeable only with `admin:*`".
+- **OQ101:** **decided by Ming (C4): forbidden.** A non-null `admin_url` on the `admin` app → 422 `unprocessable`,
+  `details: [{"field": "admin_url", "reason": "admin_app_not_allowed"}]` (spec default "allowed" not used).
 - **OQ102:** "`admin_url` is kept and returned unchanged when an app is disabled" (no code needed).
 - **OQ103:** "no new permission; `admin_url` follows `admin:apps:write`".
 
@@ -51,9 +53,9 @@ Open questions used with their **proposed defaults** (spec §8 lines 624-631):
 | 1 | List and get return `admin_url` (null when unset); the field and its description are in `/openapi.json` | `test_rbac_apps_api.py › test_app_read_has_exact_keys` (updated `APP_READ_KEYS`), `› test_create_app_with_admin_url`; `test_openapi_contract.py › test_app_schemas_have_admin_url` |
 | 2 | POST accepts an optional valid `admin_url`; PATCH sets it; `null` clears it | `› test_create_app_with_admin_url`, `› test_patch_admin_url_set_and_clear_with_null`, `› test_patch_admin_url_against_new_origins_in_same_request` |
 | 3 | Invalid `admin_url` → 422 in the R6 envelope, `details == [{"field": "admin_url", "reason": R}]`, stable reason | Unit tests in `tests/test_rbac_admin_url.py`; API tests `› test_create_app_admin_url_refused_422` and `› test_patch_admin_url_refused_422` (parametrized per reason, assert the URL is not echoed in message or details); `› test_admin_url_loopback_env_matrix` (staging/production) |
-| 4 | An origins change that orphans the stored `admin_url` → 409 `admin_url_origin_in_use` unless the same PATCH sets or clears `admin_url`; same on the CLI | `› test_patch_origins_removing_admin_url_origin_409`, `› test_patch_origins_with_cleared_admin_url_ok`, `› test_patch_origins_with_new_admin_url_ok`; `test_cli_register_app.py › test_register_refuses_dropping_admin_url_origin`; `test_cli_set_admin_origins.py › test_set_admin_origins_refuses_dropping_admin_url_origin` |
+| 4 | An origins change that orphans the stored `admin_url` → 409 `admin_url_origin_in_use` unless the same PATCH sets or clears `admin_url`; same on the CLI | `› test_patch_origins_removing_admin_url_origin_409`, `› test_patch_origins_with_cleared_admin_url_ok`, `› test_patch_origins_with_new_admin_url_ok`; `test_cli_register_app.py › test_register_refuses_dropping_admin_url_origin` (`set-admin-origins` needs no guard: the `admin` app never has an `admin_url`, C4) |
 | 5 | `admin_url` before/after in the app audit entry, same transaction; no-op writes nothing | `› test_admin_url_audited`, `› test_patch_admin_url_case_variant_is_noop` |
-| 6 | Permissions unchanged (read `admin:apps:read`, write `admin:apps:write`); `admin` app per OQ101 + G1; 401/403 tested | `› test_admin_url_auth_401_403`, `› test_admin_app_admin_url_needs_super` |
+| 6 | Permissions unchanged (read `admin:apps:read`, write `admin:apps:write`); a non-null `admin_url` on the `admin` app → 422 `admin_app_not_allowed` (OQ101, Ming C4; G1 still applies first); 401/403 tested | `› test_admin_url_auth_401_403`, `› test_admin_app_admin_url_refused_422` |
 | 7 | Migration adds the column with a working `downgrade()`; no drift; `make check` green | `uv run alembic upgrade head && uv run alembic downgrade -1 && uv run alembic upgrade head` on the local DB; `uv run alembic check`; `make check` |
 
 ## Ming verification after merge
@@ -68,15 +70,14 @@ Open questions used with their **proposed defaults** (spec §8 lines 624-631):
 | `app/modules/rbac/models.py` | `App.admin_url: Mapped[str \| None] = mapped_column(String(2048))` after `super_admin_role_id` (line 139), with a one-line comment | Storage (§5.18) | Yes |
 | `migrations/versions/20261214_<rev>_adm068_apps_admin_url.py` (new) | Add or drop the column | R2 | Yes (`migrations/**`) |
 | `app/modules/rbac/schemas.py` | `admin_url` on `AppCreate` (51-65), `AppUpdate` (68-102) and `AppFields` (105-119); null exemption in `_null_only_for_default_role` (93-102) and its docstring/class docstring | AC1, AC2 | Yes |
-| `app/modules/rbac/service.py` | `create`/`_create` take `app_env`; parse and check `admin_url` in `_create` (396-417) and `_update` (441-583); normalized compare; OQ97 guard in `_update` and in `set_admin_origins` (868-905); `register` passes `app_env` to `_create` (763) | AC2-AC5 | Yes |
+| `app/modules/rbac/service.py` | `create`/`_create` take `app_env`; parse and check `admin_url` in `_create` (396-417) and `_update` (441-583); normalized compare; OQ97 guard in `_update`; `admin` app refusal (C4) in `_update` after the G1 check (456-457); `register` passes `app_env` to `_create` (763). `set_admin_origins` (868-905) is not touched | AC2-AC6 | Yes |
 | `app/modules/rbac/router.py` | POST `/apps` (125-141) gets `request: Request` and passes `app_env=settings.app_env`; extend the `errors=` docs on POST and PATCH (129-135, 157-167) | AC1, AC3, AC4; ticket note "pass it from the router" | Yes |
 | `app/modules/audit/diff.py` | Append `"admin_url"` to `APP` (13-23), after `"origins"` | AC5, R4 | No |
-| `app/cli.py` | New `MSG_ADMIN_URL_IN_USE`; map `admin_url_origin_in_use` in `_REASONS` (514-528) and `_ADMIN_ORIGIN_REASONS` (661-667) | AC4. Without it the refusal prints the misleading `MSG_CONFLICT` "changed concurrently … run again" (`cli.py:634-635`, `734-735`) | No |
+| `app/cli.py` | New `MSG_ADMIN_URL_IN_USE`; map `admin_url_origin_in_use` in `_REASONS` (514-528) only (`_ADMIN_ORIGIN_REASONS` unchanged, C4) | AC4. Without it the refusal prints the misleading `MSG_CONFLICT` "changed concurrently … run again" (`cli.py:634-635`) | No |
 | `docs/identity-architecture.md` | §3 data model: add an `admin_url` line under `apps` (after line 108) | Data model doc (software-architect file list in the ticket) | No |
 | `tests/test_rbac_admin_url.py` (new) | Unit tests for the helper | AC3 | No |
 | `tests/test_rbac_apps_api.py` | Add `"admin_url"` to `APP_READ_KEYS` (lines ~33-46); new API and service tests | AC1-AC6 | No |
 | `tests/test_cli_register_app.py` | CLI `register` guard tests | AC4 | No |
-| `tests/test_cli_set_admin_origins.py` | `set-admin-origins` guard plus break-glass test | AC4 (OQ101 default) | No |
 | `tests/test_openapi_contract.py` | `admin_url` on the three schemas, with a description | AC1 | No |
 
 No ADR. The lasting decisions are Ming's OQ97–OQ103 answers, recorded in spec §8. The orchestrator or Ming ticks
@@ -89,7 +90,8 @@ those boxes and records the answers there. This diff does not edit the spec.
 - Model: `admin_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)`. Use the same type and length
   in the migration, or `alembic check` shows drift.
 - Stored value: the **normalized** form, `normalize_origin(scheme://authority)` + the rest of the URL byte for byte.
-  Example: `HTTPS://A.MMLABS.ONLINE:443/Path?x=1#/a` becomes `https://a.mmlabs.online/Path?x=1#/a`.
+  Example: `HTTPS://A.MMLABS.ONLINE:443/Path#/a?x=1` becomes `https://a.mmlabs.online/Path#/a?x=1` (no query
+  string is ever stored, C3; the `?` here is inside the fragment).
 - Migration `migrations/versions/20261214_<rev>_adm068_apps_admin_url.py`. Generate it with
   `make migration m="adm068 apps admin_url"`, then hand-edit it:
   - `down_revision = "f3a91c5d8e27"` (current head, `20261207_f3a91c5d8e27_usr45_mail_credential_scopes.py:20`).
@@ -107,15 +109,15 @@ No new endpoint. Changes to existing ones:
 | GET | `/api/v1/apps` | unchanged | `Page[AppRead]`, each item adds `admin_url: string \| null` | 200, 401, 403, 422 (as today) | `admin:apps:read` |
 | GET | `/api/v1/apps/{key}` | unchanged | `AppRead` + `admin_url` | 200, 401, 403, 404 | `admin:apps:read` |
 | POST | `/api/v1/apps` | `AppCreate` + optional `admin_url: string \| null` (absent or null = null) | `AppRead` | 201; 401; 403; 409 (as today); 422 `unprocessable` with field `admin_url`, reasons `admin_url_invalid`, `admin_url_too_long`, `admin_url_host_not_in_origins` (vs the request's `origins`), `admin_url_loopback_not_allowed` | `admin:apps:write` |
-| PATCH | `/api/v1/apps/{key}` | `AppUpdate` + optional `admin_url: string \| null` (null clears, absent leaves it unchanged) | `AppRead` | 200; 401; 403 (incl. `admin:*` for any real change on the `admin` app, G1); 404; 409 adds `conflict` + `[{"field": "origins", "reason": "admin_url_origin_in_use"}]`; 422 adds the four `admin_url` reasons | `admin:apps:write` (+ `admin:*` on the `admin` app when something changes) |
+| PATCH | `/api/v1/apps/{key}` | `AppUpdate` + optional `admin_url: string \| null` (null clears, absent leaves it unchanged) | `AppRead` | 200; 401; 403 (incl. `admin:*` for any real change on the `admin` app, G1); 404; 409 adds `conflict` + `[{"field": "origins", "reason": "admin_url_origin_in_use"}]`; 422 adds the four `admin_url` reasons plus `admin_app_not_allowed` (non-null `admin_url` on the `admin` app, C4) | `admin:apps:write` (+ `admin:*` on the `admin` app when something changes) |
 
 - Additive within v1 (R9). The new 409 can only happen once an `admin_url` is stored, so existing clients are not
   affected (api consult rec. 4).
 - Schema field descriptions (OpenAPI):
-  - `AppFields.admin_url`: "Link to the app's own admin UI, or null when unset. https only, at most 2048 characters;
-    its origin (scheme, host, port) must be one of the app's origins. Loopback (http or https) is accepted only
-    outside staging and production. Stored normalized: scheme and host lowercased, default port dropped. Must not
-    contain credentials or tokens."
+  - `AppFields.admin_url`: "Link to the app's own admin UI, or null when unset. https only, at most 2048 characters,
+    no query string; its origin (scheme, host, port) must be one of the app's origins. Loopback (http or https) is
+    accepted only outside staging and production. Not allowed on the `admin` app. Stored normalized: scheme and host
+    lowercased, default port dropped. Must not contain credentials or tokens."
   - `AppCreate.admin_url`: the same rules; absent or null = no link. Validated against this request's `origins`.
   - `AppUpdate.admin_url`: "Set, or null to clear; absent leaves it unchanged. Validated against the resulting
     origins. An empty string is refused (use null)."
@@ -125,18 +127,20 @@ No new endpoint. Changes to existing ones:
 - `errors=` text: POST adds `422: "Invalid admin_url (details[0].field=admin_url; reasons: admin_url_invalid,
   admin_url_too_long, admin_url_host_not_in_origins, admin_url_loopback_not_allowed)"`. PATCH extends its 409 text with
   "or origins still used by admin_url (field=origins, reason=admin_url_origin_in_use)" and its 422 text with the same
-  `admin_url` reasons.
+  `admin_url` reasons plus `admin_app_not_allowed` (e.g. "admin_url reasons: admin_url_invalid, admin_url_too_long,
+  admin_url_host_not_in_origins, admin_url_loopback_not_allowed, admin_app_not_allowed").
 - Messages never echo the URL (`UnprocessableError` docstring, R5). Use fixed messages: "Invalid admin URL",
   "Admin URL is too long", "The admin URL's origin must be one of the app's origins", "Loopback admin URLs are not
-  allowed here", and the 409 "The app's admin_url uses an origin this change removes; set or clear admin_url in the
+  allowed here", "The admin app has no admin URL" (C4), and the 409 "The app's admin_url uses an origin this change removes; set or clear admin_url in the
   same request".
 
 ## Tests to write
 | Test (file › name) | Covers |
 |---|---|
-| `tests/test_rbac_admin_url.py › test_parse_normalizes_scheme_host_and_default_port` | `HTTPS://A.MMLABS.ONLINE:443/Path?Q=1#/Frag` → value `https://a.mmlabs.online/Path?Q=1#/Frag`, origin `https://a.mmlabs.online`; path, query and fragment case kept |
+| `tests/test_rbac_admin_url.py › test_parse_normalizes_scheme_host_and_default_port` | `HTTPS://A.MMLABS.ONLINE:443/Path#/Frag` → value `https://a.mmlabs.online/Path#/Frag`, origin `https://a.mmlabs.online`; path and fragment case kept |
 | `… › test_parse_bare_origin` | `https://a.mmlabs.online` is accepted and stored unchanged (empty rest) |
-| `… › test_parse_query_allowed` | `https://a.mmlabs.online/admin?tab=1` is accepted (OQ99 default; becomes a refusal if Ming picks C3-alt) |
+| `… › test_parse_query_refused` (parametrized, C3) | `https://a.mmlabs.online/admin?tab=1`, `https://a.mmlabs.online/?` (empty query), `https://a.mmlabs.online?x=1`, `https://a.mmlabs.online/a?b#c` → `admin_url_invalid` |
+| `… › test_parse_question_mark_in_fragment_allowed` (C3) | `https://a.mmlabs.online/#/admin?tab=1` is accepted and stored unchanged (the `?` is part of the fragment) |
 | `… › test_parse_length` | 2048 chars OK; 2049 → `admin_url_too_long`; a 3000-char malformed string → `admin_url_too_long` (length checked first) |
 | `… › test_parse_invalid` (parametrized, all → `admin_url_invalid`) | `""`; leading space; tab, CR or LF inside; non-ASCII path; IDN host `bücher.mmlabs.online`; `http://a.mmlabs.online/` (http on non-loopback); `javascript:alert(1)`; `data:text/html,x`; `ftp://a.mmlabs.online/`; `https:a.mmlabs.online`; `https:/a.mmlabs.online`; `https:///evil.example`; `//a.mmlabs.online/`; `https://a.mmlabs.online\@evil.example/`; `https://a.mmlabs.online@evil.example`; `https://u:p@a.mmlabs.online/`; `https://a.mmlabs%2eonline/`; trailing-dot host `https://a.mmlabs.online./`; `https://evil.example/`; `https://api.mmlabs.online/`; `https://a.mmlabs.online:8443/`; `https://127.1/`; `https://0x7f.0.0.1/`; `https://a.mmlabs.online/%zz`; `https://a.mmlabs.online/<x>`; `https://a.mmlabs.online/"`; `https://a.mmlabs.online/{x}` |
 | `… › test_parse_fragment_after_host_is_safe` | `https://a.mmlabs.online#@evil.example` → origin `https://a.mmlabs.online` (authority ends at `#`) |
@@ -145,12 +149,12 @@ No new endpoint. Changes to existing ones:
 | `… › test_check_loopback_allowed_in_local_and_test` | exact port of a registered loopback origin OK; other port → `admin_url_host_not_in_origins` (OQ98) |
 | `… › test_check_origin_not_in_origins` | `https://b.mmlabs.online/` vs origins `[https://a.mmlabs.online]` → `admin_url_host_not_in_origins` |
 | `… › test_error_never_echoes_value` | `str(AdminUrlError)` equals the reason, never the input |
-| `… › test_origin_of` | `origin_of("https://a.mmlabs.online/x?y#z") == "https://a.mmlabs.online"`; also for `http://[::1]:5173/#/a` |
+| `… › test_origin_of` | `origin_of("https://a.mmlabs.online/x#z") == "https://a.mmlabs.online"`; also for `http://[::1]:5173/#/a` |
 | `tests/test_rbac_apps_api.py › test_app_read_has_exact_keys` (update `APP_READ_KEYS`) | `admin_url` on create, list, get and PATCH responses; null by default |
 | `… › test_create_app_with_admin_url` | 201, normalized value returned; GET and list return it |
 | `… › test_create_app_admin_url_refused_422` (parametrized) | invalid, too_long, host_not_in_origins (host absent from the request's `origins`; also no origins at all); envelope `code == "unprocessable"`, `details == [{"field": "admin_url", "reason": R}]`, URL not in the body; no app row created |
 | `… › test_patch_admin_url_set_and_clear_with_null` | set → 200; `{"admin_url": null}` → 200 and null; `test_patch_app_null_only_for_default_role` still refuses null for the other fields |
-| `… › test_patch_admin_url_refused_422` (parametrized) | the same reasons on PATCH, including `""` → `admin_url_invalid`; row unchanged |
+| `… › test_patch_admin_url_refused_422` (parametrized) | the same reasons on PATCH, including `""` and a URL with a query string → `admin_url_invalid`; row unchanged |
 | `… › test_patch_admin_url_against_new_origins_in_same_request` | `{origins: [new], admin_url: new/...}` OK; `{origins: [new], admin_url: old-origin/...}` → 422 `admin_url_host_not_in_origins` |
 | `… › test_patch_admin_url_case_variant_is_noop` | re-PATCH `HTTPS://X.MMLABS.ONLINE:443/a` against stored `https://x.mmlabs.online/a`: no audit row, `updated_at` unchanged |
 | `… › test_patch_origins_removing_admin_url_origin_409` | 409, `code == "conflict"`, `details == [{"field": "origins", "reason": "admin_url_origin_in_use"}]`; origins and admin_url unchanged |
@@ -160,12 +164,10 @@ No new endpoint. Changes to existing ones:
 | `… › test_patch_admin_url_unknown_app_404` | 404 envelope |
 | `… › test_admin_url_audited` | `app.created` changes has `admin_url {from: null, to: url}`; `app.updated` has before/after; clear → `to: null`; create without admin_url → no `admin_url` key in changes |
 | `… › test_admin_url_auth_401_403` | no token → 401 on POST and PATCH; `admin:apps:read` only → 403 on POST and PATCH with `admin_url`; `admin:apps:read` GET returns `admin_url` |
-| `… › test_admin_app_admin_url_needs_super` (OQ101 default) | PATCH `admin` app `admin_url` with `admin:apps:write` only → 403 `admin_wildcard_required` plus the denied-audit row; with `admin:*` and an origin among the admin app's origins → 200; same value again without `admin:*` → 200 no-op |
+| `… › test_admin_app_admin_url_refused_422` (OQ101, Ming C4) | PATCH `admin` app with `admin:*` and a valid `admin_url` whose origin is among the admin app's origins → 422, `code == "unprocessable"`, `details == [{"field": "admin_url", "reason": "admin_app_not_allowed"}]`, URL not echoed, row unchanged, no `app.updated` audit; with `admin:apps:write` only → 403 `admin_wildcard_required` (G1 runs first) plus the denied-audit row; `{"admin_url": null}` without `admin:*` → 200 no-op |
 | `… › test_admin_url_loopback_env_matrix` | service level: `AppService(db_session).update(..., app_env=E)` with a loopback origin registered: `local`/`test` OK, `staging`/`production` → `UnprocessableError` reason `admin_url_loopback_not_allowed`; same for `create(..., app_env=E)` |
 | `tests/test_cli_register_app.py › test_register_refuses_dropping_admin_url_origin` | existing app with `admin_url`; `register` with origins that drop its origin → exit `EXIT_FAILURE`, stderr `MSG_ADMIN_URL_IN_USE`, nothing changed |
 | `… › test_register_keeps_admin_url_when_origin_kept` | register with the origin kept → OK, `admin_url` unchanged |
-| `tests/test_cli_set_admin_origins.py › test_set_admin_origins_refuses_dropping_admin_url_origin` | `admin` app with `admin_url`; set origins without its origin → `EXIT_FAILURE`, `MSG_ADMIN_URL_IN_USE`, unchanged |
-| `… › test_set_admin_origins_clear_ignores_admin_url` | `--clear` (break-glass) succeeds; `admin_url` kept (C5) |
 | `tests/test_openapi_contract.py › test_app_schemas_have_admin_url` | `admin_url` in the properties of the AppRead, AppCreate and AppUpdate components, nullable, non-empty description, no `maxLength` |
 
 ## Approach
@@ -185,7 +187,9 @@ No new endpoint. Changes to existing ones:
         literals other than `127.0.0.1`, no trailing dot, no `api.mmlabs.online`.
      7. Rest: every char in the RFC 3986 set `A-Za-z0-9-._~:/?#[]@!$&'()*+,;=%`, and every `%` followed by two hex
         digits; otherwise invalid. The rest starts with `/`, `?`, `#` or is empty, as the regex guarantees.
-     8. Return `AdminUrl(value=origin + rest, origin=origin)`.
+     8. Query refused (Ming, C3): `"?" in rest.split("#", 1)[0]` → invalid. This includes an empty query (`/?`). A
+        `?` after the first `#` belongs to the fragment and is allowed.
+     9. Return `AdminUrl(value=origin + rest, origin=origin)`.
    - Never use `urlsplit().hostname` or `.netloc` (security F8).
    - `check_admin_url(url, origins, app_env)`:
      1. `is_loopback_origin(url.origin)` and `app_env in {"staging", "production"}` → `admin_url_loopback_not_allowed`.
@@ -210,6 +214,12 @@ No new endpoint. Changes to existing ones:
        (`new_url`) and use `new_url.value` as the compared value. A normalized no-op is then no change, so it gets no
        G1 `admin:*` check, no audit and no `updated_at` bump (security F3, api consult).
      - `null` stays `None`, so clearing a stored URL is a change and clearing a null URL is a no-op.
+     - Right after the G1 `require_super` block (456-457), before the existing admin-app `ConflictError` check (458):
+       `if app.key == ADMIN_APP_KEY and changes.get("admin_url") is not None:` raise `UnprocessableError("The admin
+       app has no admin URL", details=[{"field": "admin_url", "reason": "admin_app_not_allowed"}])` (Ming, C4). The
+       order matches `super_admin_role_id`'s `admin_app_not_allowed` (refused after G1): a non-super caller gets 403,
+       a super caller 422; shape errors from parsing still come first. `{"admin_url": null}` on the `admin` app is a
+       no-op (always null).
      - After the origins block (564-570), with `resulting = changes["origins"] if "origins" in changes else
        app.origins`:
        - (a) If `new_url is not None` and (`"admin_url" in changes` or `"origins" in changes`), call
@@ -219,11 +229,8 @@ No new endpoint. Changes to existing ones:
          "reason": "admin_url_origin_in_use"}])`.
      - All of this runs under `_locked_app`, so there is no race (api consult, risks). Because `register` updates
        existing apps through `_update` (774-782), this guard covers the CLI `register` too.
-   - `set_admin_origins` (OQ101 default: the `admin` app may carry an `admin_url`): after the G6 check (894-896),
-     `if origins and app.admin_url is not None and origin_of(app.admin_url) not in origins:` raise
-     `_register_refusal(ConflictError, …, "origins", "admin_url_origin_in_use")`. Skip the guard when `origins == []`
-     so the break-glass clear is never blocked (security F4). The function still writes only `origins`, so its
-     docstring contract holds.
+   - `set_admin_origins` is **not changed** (C4): the `admin` app can never hold an `admin_url`, so no OQ97 guard is
+     needed there and the break-glass `--clear` is unaffected (C5 moot).
 5. **Router.** `register_app` gains `request: Request` and passes `app_env=request.app.state.settings.app_env`, using
    the same pattern as `update_app` (`router.py:180-182`). Extend the `errors=` texts as in `## API contract`.
 6. **Audit.** Append `"admin_url"` to `diff.APP`. `app.created` (`service.py:386-393`) and `app.updated`
@@ -231,7 +238,7 @@ No new endpoint. Changes to existing ones:
    `admin_url`, so it needs no change.
 7. **CLI.** `MSG_ADMIN_URL_IN_USE = "error: the app's admin_url uses an origin this change removes; change or clear
    admin_url through the admin API first; nothing was saved"`. Add `"admin_url_origin_in_use": (MSG_ADMIN_URL_IN_USE,
-   EXIT_FAILURE)` to `_REASONS` and `_ADMIN_ORIGIN_REASONS`.
+   EXIT_FAILURE)` to `_REASONS` only (`_ADMIN_ORIGIN_REASONS` unchanged, C4).
 8. **Docs.** `docs/identity-architecture.md` §3, after line 108: `admin_url varchar(2048) NULL (link to the app's own
    admin UI; origin ∈ origins; ADM-068, spec §5.18)`.
 9. **Tests** as listed, then `make check` and `uv run alembic check`.
@@ -263,13 +270,12 @@ Rules:
   - All semantic checks as `UnprocessableError`, with no Pydantic `max_length`.
   - The four reasons plus the 409 reason, and the check order (length → shape → loopback → origin).
   - `app_env` passed into POST.
-  - A separate guard in `set_admin_origins`.
   - `errors=` docs.
   - The test list.
-  - Not adopted as default: refusing query strings (OQ99) and forbidding the `admin` app (OQ101). The ticket requires
-    the spec's proposed defaults. Both are offered as alternatives at the gate (C3, C4).
+  - Refusing query strings (OQ99) and forbidding the `admin` app (OQ101): adopted after Ming's decision (C3, C4). The
+    separate `set_admin_origins` guard is therefore dropped.
 - **security-architect.** Adopted:
-  - F1/F2/F3, and F4 (break-glass `[]` never blocked).
+  - F1/F2/F3; F4 (break-glass `[]` never blocked) holds trivially, since `set_admin_origins` is untouched (C4).
   - F5 (explicit loopback check before the origin match).
   - F6, and F7 (pass only `scheme://authority` to `normalize_origin`; keep path case).
   - F8 (WHATWG-style split, reject `\`, `@` and `%` in the authority, printable-ASCII pre-check), F9, F10/R-B (exact
@@ -277,41 +283,31 @@ Rules:
   - R-A step order, plus the RFC 3986 character allowlist and `%HH` check on the rest. This is my reading of "not an
     absolute URL"; see C6.
   - The "must not contain credentials or tokens" sentence in the description (R-C).
-  - Not adopted as default: R-C (refuse queries) and R-D's preference to forbid the `admin` app. These are the spec's
-    open defaults (C3, C4).
+  - R-C (refuse queries) and R-D (forbid the `admin` app): adopted after Ming's decision (C3, C4).
   - Open question 4 (token heuristics in the fragment): no heuristics, allowlist only.
 
 ## Assumptions
-**Gate confirmations for Ming.** The plan runs on these defaults. Approving the plan confirms them. Any change listed
-as "alt" is a small delta the implementer applies before starting.
+**Gate confirmations for Ming.** Ming approved the plan on 2026-12-14 (ticket notes): C1, C2 and C6–C9 as proposed;
+C3 and C4 decided as the consultants recommended (applied throughout this plan); C5 moot.
 
-- **C1 — OQ97 = (a), proposed.** An orphaning origins change → 409 `admin_url_origin_in_use` (field `origins`) on
-  PATCH, CLI `register` and `set-admin-origins`, unless the same PATCH sets or clears `admin_url`. The consultants
+- **C1 — OQ97 = (a), confirmed.** An orphaning origins change → 409 `admin_url_origin_in_use` (field `origins`) on
+  PATCH and CLI `register` (not `set-admin-origins`: the `admin` app never has an `admin_url`, C4), unless the same
+  PATCH sets or clears `admin_url`. The consultants
   agree. The guard tests plain membership in the new origin set, not the env-filtered set, so a stale loopback
   `admin_url` in a staging copy does not block unrelated origin edits.
 - **C2 — OQ98 = exact normalized origin, proposed.** The consultants agree (it preserves the G6 cross-app guarantee,
   security F10). Side effect: `https://x.mmlabs.online:8443/…` is refused as `admin_url_invalid` (D19 already refuses
   a non-default port on mmlabs hosts), not as `admin_url_host_not_in_origins`.
-- **C3 — OQ99: query strings ALLOWED (spec proposal). ⚠ The consultants disagree.** Both the api-platform-engineer and
-  the security-architect recommend **refusing** query strings in v1:
-  - The value is shown to every `admin:apps:read` holder and written to audit rows that are never rewritten.
-  - Loosening later is non-breaking; tightening after release is a breaking change inside v1 (R9).
-  - **Alt:** refuse any `?` in the rest → `admin_url_invalid` (one line in step 7 of the helper, with
-    `test_parse_query_allowed` inverted). Fragments stay allowed either way.
-- **C4 — OQ101: the `admin` app MAY carry an `admin_url` (spec proposal). ⚠ The consultants disagree.** The
-  software-architect (ticket notes), the api-platform-engineer and the security-architect recommend **forbidding** it
-  (422, field `admin_url`, reason `admin_app_not_allowed`, the name already used for `super_admin_role_id`). The link
-  would only point back to admin-pan, and forbidding it removes one write path and the break-glass coupling from a
-  High-path change.
-  - **Alt:** in `_update`, if `app.key == ADMIN_APP_KEY` and `"admin_url" in changes` and the value is not None, raise
-    that 422.
-  - With the alt, drop the `set_admin_origins` guard and its `_ADMIN_ORIGIN_REASONS` entry and CLI test, and replace
-    `test_admin_app_admin_url_needs_super` with `test_admin_app_admin_url_refused_422`. Clearing to null stays a
-    no-op-safe change.
-- **C5 — break-glass, only if C4 stays "allowed".** `set-admin-origins --clear` (`origins == []`) skips the OQ97
-  guard and leaves `admin_url` stored (orphaned) rather than clearing it. This keeps the function's "writes only
-  `origins`" contract. The security consult offered "clear it in the same transaction" as the other option. This
-  point is not covered by the spec.
+- **C3 — OQ99: query strings REFUSED (decided by Ming, 2026-12-14).** Overrides the spec proposal, as the
+  api-platform-engineer and security-architect recommended: the value is shown to every `admin:apps:read` holder and
+  kept in audit rows, and loosening later is non-breaking (R9). Any `?` before the first `#` → `admin_url_invalid`
+  (helper step 8); fragments, including a `?` inside them, stay allowed. No new reason.
+- **C4 — OQ101: `admin_url` FORBIDDEN on the `admin` app (decided by Ming, 2026-12-14).** A non-null `admin_url` on
+  the `admin` app → 422, field `admin_url`, reason `admin_app_not_allowed` (the name already used for
+  `super_admin_role_id`), raised in `_update` after the G1 check. POST and CLI `register` cannot create the `admin`
+  app (key taken / `service.py:666-669`), so `_update` is the only path. No `set_admin_origins` guard, no
+  `_ADMIN_ORIGIN_REASONS` entry, no `set-admin-origins` test.
+- **C5 — moot** (C4): the `admin` app never stores an `admin_url`, so `set-admin-origins --clear` cannot orphan one.
 - **C6 — "not an absolute URL" refined.** The rest of the URL is limited to the RFC 3986 character set, with valid
   `%HH` escapes. This refuses `"`, `<`, `>`, `^`, `` ` ``, `{`, `|`, `}` and bad escapes as `admin_url_invalid`. No
   new reason is added.
@@ -336,8 +332,7 @@ as "alt" is a small delta the implementer applies before starting.
   coherent implement/review cycle, so there is no split.
 
 ## Blocking questions
-None. Every open point has a spec default. The points above (C1–C9, especially C3 and C4) are confirmations at the
-plan-approval gate, not blockers.
+None. Ming answered the gate confirmations (C1–C9) on 2026-12-14.
 
 ## Split proposal
 None.
