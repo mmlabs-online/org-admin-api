@@ -40,6 +40,7 @@ APP_READ_KEYS = {
     "default_role_id",
     "org_owner_role_id",
     "super_admin_role_id",
+    "admin_url",
     "created_at",
     "updated_at",
     "member_count",
@@ -1304,3 +1305,281 @@ async def test_list_apps_without_permission_403(
         assert resp.status_code == 403
         assert resp.json()["error"]["code"] == "permission_denied"
         assert resp.json()["error"]["details"] == {"required": "admin:apps:read"}
+
+
+# --- admin_url (ADM-068) -----------------------------------------------------
+
+AU_HOST = "https://stoktok.mmlabs.online"
+AU_OTHER = "https://other.mmlabs.online"
+
+
+def _au_details(resp: Any, reason: str) -> None:
+    error = resp.json()["error"]
+    assert error["code"] == "unprocessable"
+    assert error["details"] == [{"field": "admin_url", "reason": reason}]
+    assert "mmlabs" not in error["message"]
+
+
+async def test_create_app_with_admin_url(rbac_client: AsyncClient) -> None:
+    resp = await rbac_client.post(
+        BASE,
+        json={
+            "key": "stoktok",
+            "name": "Stoktok",
+            "origins": [AU_HOST],
+            "admin_url": "HTTPS://STOKTOK.MMLABS.ONLINE:443/Admin#/x",
+        },
+    )
+    assert resp.status_code == 201
+    assert set(resp.json()) == APP_READ_KEYS
+    assert resp.json()["admin_url"] == f"{AU_HOST}/Admin#/x"
+    assert (await rbac_client.get(f"{BASE}/stoktok")).json()["admin_url"] == f"{AU_HOST}/Admin#/x"
+    items = (await rbac_client.get(BASE)).json()["items"]
+    assert {i["key"]: i["admin_url"] for i in items}["stoktok"] == f"{AU_HOST}/Admin#/x"
+    plain = await rbac_client.post(BASE, json={"key": "calechip", "name": "Calechip"})
+    assert plain.json()["admin_url"] is None
+
+
+@pytest.mark.parametrize(
+    ("origins", "admin_url", "reason"),
+    [
+        ([AU_HOST], "http://stoktok.mmlabs.online/", "admin_url_invalid"),
+        ([AU_HOST], f"{AU_HOST}/a?b=1", "admin_url_invalid"),
+        ([AU_HOST], "", "admin_url_invalid"),
+        ([AU_HOST], AU_HOST + "/" + "a" * 2100, "admin_url_too_long"),
+        ([AU_HOST], f"{AU_OTHER}/", "admin_url_host_not_in_origins"),
+        ([], f"{AU_HOST}/", "admin_url_host_not_in_origins"),
+    ],
+)
+async def test_create_app_admin_url_refused_422(
+    rbac_client: AsyncClient,
+    db_session: AsyncSession,
+    origins: list[str],
+    admin_url: str,
+    reason: str,
+) -> None:
+    resp = await rbac_client.post(
+        BASE,
+        json={"key": "stoktok", "name": "Stoktok", "origins": origins, "admin_url": admin_url},
+    )
+    assert resp.status_code == 422
+    _au_details(resp, reason)
+    assert await _app_row(db_session, "stoktok") is None
+
+
+async def test_patch_admin_url_set_and_clear_with_null(
+    rbac_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await make_app(db_session, "stoktok", origins=[AU_HOST])
+    url = f"{BASE}/stoktok"
+    resp = await rbac_client.patch(url, json={"admin_url": f"{AU_HOST}/admin"})
+    assert resp.status_code == 200
+    assert resp.json()["admin_url"] == f"{AU_HOST}/admin"
+    resp = await rbac_client.patch(url, json={"admin_url": None})
+    assert resp.status_code == 200
+    assert resp.json()["admin_url"] is None
+    row = await _app_row(db_session, "stoktok")
+    assert row is not None and row.admin_url is None
+    resp = await rbac_client.patch(url, json={"name": None})
+    assert resp.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("admin_url", "reason"),
+    [
+        ("", "admin_url_invalid"),
+        (f"{AU_HOST}/a?tab=1", "admin_url_invalid"),
+        ("javascript:alert(1)", "admin_url_invalid"),
+        (AU_HOST + "/" + "a" * 2100, "admin_url_too_long"),
+        (f"{AU_OTHER}/", "admin_url_host_not_in_origins"),
+    ],
+)
+async def test_patch_admin_url_refused_422(
+    rbac_client: AsyncClient, db_session: AsyncSession, admin_url: str, reason: str
+) -> None:
+    await make_app(db_session, "stoktok", origins=[AU_HOST], admin_url=f"{AU_HOST}/keep")
+    resp = await rbac_client.patch(f"{BASE}/stoktok", json={"admin_url": admin_url})
+    assert resp.status_code == 422
+    _au_details(resp, reason)
+    row = await _app_row(db_session, "stoktok")
+    assert row is not None and row.admin_url == f"{AU_HOST}/keep"
+
+
+async def test_patch_admin_url_against_new_origins_in_same_request(
+    rbac_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await make_app(db_session, "stoktok", origins=[AU_HOST])
+    url = f"{BASE}/stoktok"
+    resp = await rbac_client.patch(url, json={"origins": [AU_OTHER], "admin_url": f"{AU_HOST}/x"})
+    assert resp.status_code == 422
+    _au_details(resp, "admin_url_host_not_in_origins")
+    resp = await rbac_client.patch(url, json={"origins": [AU_OTHER], "admin_url": f"{AU_OTHER}/x"})
+    assert resp.status_code == 200
+    assert resp.json()["admin_url"] == f"{AU_OTHER}/x"
+
+
+async def test_patch_admin_url_case_variant_is_noop(
+    rbac_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await make_app(db_session, "stoktok", origins=[AU_HOST], admin_url=f"{AU_HOST}/a")
+    before = await _app_row(db_session, "stoktok")
+    assert before is not None
+    stamp = before.updated_at
+    resp = await rbac_client.patch(
+        f"{BASE}/stoktok", json={"admin_url": "HTTPS://STOKTOK.MMLABS.ONLINE:443/a"}
+    )
+    assert resp.status_code == 200
+    assert await _app_updated_rows(db_session) == []
+    after = await _app_row(db_session, "stoktok")
+    assert after is not None and after.updated_at == stamp
+
+
+async def _au_conflict_setup(db_session: AsyncSession) -> None:
+    await make_app(db_session, "stoktok", origins=[AU_HOST, AU_OTHER], admin_url=f"{AU_HOST}/admin")
+
+
+async def test_patch_origins_removing_admin_url_origin_409(
+    rbac_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await _au_conflict_setup(db_session)
+    resp = await rbac_client.patch(f"{BASE}/stoktok", json={"origins": [AU_OTHER]})
+    assert resp.status_code == 409
+    error = resp.json()["error"]
+    assert error["code"] == "conflict"
+    assert error["details"] == [{"field": "origins", "reason": "admin_url_origin_in_use"}]
+    row = await _app_row(db_session, "stoktok")
+    assert row is not None
+    assert sorted(row.origins) == sorted([AU_HOST, AU_OTHER])
+    assert row.admin_url == f"{AU_HOST}/admin"
+
+
+async def test_patch_origins_with_cleared_admin_url_ok(
+    rbac_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await _au_conflict_setup(db_session)
+    resp = await rbac_client.patch(
+        f"{BASE}/stoktok", json={"origins": [AU_OTHER], "admin_url": None}
+    )
+    assert resp.status_code == 200
+    assert resp.json()["admin_url"] is None
+
+
+async def test_patch_origins_with_new_admin_url_ok(
+    rbac_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await _au_conflict_setup(db_session)
+    resp = await rbac_client.patch(
+        f"{BASE}/stoktok", json={"origins": [AU_OTHER], "admin_url": f"{AU_OTHER}/x"}
+    )
+    assert resp.status_code == 200
+    assert resp.json()["admin_url"] == f"{AU_OTHER}/x"
+
+
+async def test_patch_origins_keeping_admin_url_origin_ok(
+    rbac_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await _au_conflict_setup(db_session)
+    resp = await rbac_client.patch(f"{BASE}/stoktok", json={"origins": [AU_HOST]})
+    assert resp.status_code == 200
+    assert resp.json()["admin_url"] == f"{AU_HOST}/admin"
+
+
+async def test_patch_admin_url_unknown_app_404(rbac_client: AsyncClient) -> None:
+    resp = await rbac_client.patch(f"{BASE}/nope", json={"admin_url": f"{AU_HOST}/"})
+    assert resp.status_code == 404
+    assert resp.json()["error"]["code"] == "not_found"
+
+
+async def test_admin_url_audited(rbac_client: AsyncClient, db_session: AsyncSession) -> None:
+    await rbac_client.post(BASE, json={"key": "calechip", "name": "Calechip"})
+    created = await db_session.scalars(select(AuditLog).where(AuditLog.action == "app.created"))
+    assert all("admin_url" not in (r.changes or {}) for r in created)
+
+    resp = await rbac_client.post(
+        BASE,
+        json={"key": "stoktok", "name": "S", "origins": [AU_HOST], "admin_url": f"{AU_HOST}/a"},
+    )
+    assert resp.status_code == 201
+    rows = list(await db_session.scalars(select(AuditLog).where(AuditLog.action == "app.created")))
+    assert any(
+        (r.changes or {}).get("admin_url") == {"from": None, "to": f"{AU_HOST}/a"} for r in rows
+    )
+
+    await rbac_client.patch(f"{BASE}/stoktok", json={"admin_url": f"{AU_HOST}/b"})
+    await rbac_client.patch(f"{BASE}/stoktok", json={"admin_url": None})
+    updates = [r.changes for r in await _app_updated_rows(db_session)]
+    assert {"admin_url": {"from": f"{AU_HOST}/a", "to": f"{AU_HOST}/b"}} in updates
+    assert {"admin_url": {"from": f"{AU_HOST}/b", "to": None}} in updates
+
+
+async def test_admin_url_auth_401_403(client: AsyncClient, db_session: AsyncSession) -> None:
+    await make_app(db_session, "stoktok", origins=[AU_HOST], admin_url=f"{AU_HOST}/a")
+    body = {"admin_url": f"{AU_HOST}/b"}
+    assert (await client.patch(f"{BASE}/stoktok", json=body)).status_code == 401
+    assert (await client.post(BASE, json={"key": "x1", "name": "X", **body})).status_code == 401
+    staff = await make_staff(db_session, "admin:apps:read")
+    headers = bearer(mint(staff))
+    assert (await client.patch(f"{BASE}/stoktok", json=body, headers=headers)).status_code == 403
+    post = await client.post(BASE, json={"key": "x1", "name": "X", **body}, headers=headers)
+    assert post.status_code == 403
+    got = await client.get(f"{BASE}/stoktok", headers=headers)
+    assert got.status_code == 200 and got.json()["admin_url"] == f"{AU_HOST}/a"
+
+
+async def test_admin_app_admin_url_refused_422(
+    rbac_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    admin = await _app_row(db_session, "admin")
+    assert admin is not None
+    resp = await rbac_client.patch(
+        f"{BASE}/admin", json={"admin_url": "https://admin.mmlabs.online/x"}
+    )
+    assert resp.status_code == 422
+    _au_details(resp, "admin_app_not_allowed")
+    assert await _app_updated_rows(db_session) == []
+    await db_session.refresh(admin)
+    assert admin.admin_url is None
+    assert (await rbac_client.patch(f"{BASE}/admin", json={"admin_url": None})).status_code == 200
+
+
+async def test_admin_app_admin_url_needs_wildcard_first(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    admin = await _app_row(db_session, "admin")
+    assert admin is not None
+    staff = await make_staff(db_session, "admin:apps:write")
+    resp = await client.patch(
+        f"{BASE}/admin",
+        json={"admin_url": "https://admin.mmlabs.online/x"},
+        headers=bearer(mint(staff)),
+    )
+    assert resp.status_code == 403
+    assert resp.json()["error"]["code"] == "admin_wildcard_required"
+
+
+@pytest.mark.parametrize("env", ["staging", "production"])
+async def test_admin_url_loopback_env_matrix(db_session: AsyncSession, env: str) -> None:
+    from app.core.errors import UnprocessableError
+    from app.modules.rbac.actor import SYSTEM_CLI
+    from app.modules.rbac.schemas import AppCreate, AppUpdate
+    from app.modules.rbac.service import AppService
+
+    loop = "http://localhost:3000"
+    svc = AppService(db_session)
+    await make_app(db_session, "stoktok", origins=[loop])
+    for coro in (
+        svc._update("stoktok", AppUpdate(admin_url=f"{loop}/a"), actor=SYSTEM_CLI, app_env=env),
+        svc._create(
+            AppCreate(key="calechip", name="C", origins=[loop], admin_url=f"{loop}/a"),
+            app_env=env,
+        ),
+    ):
+        with pytest.raises(UnprocessableError) as info:
+            await coro
+        assert info.value.details == [
+            {"field": "admin_url", "reason": "admin_url_loopback_not_allowed"}
+        ]
+    ok = await svc._update(
+        "stoktok", AppUpdate(admin_url=f"{loop}/a"), actor=SYSTEM_CLI, app_env="test"
+    )
+    assert ok[0].admin_url == f"{loop}/a"

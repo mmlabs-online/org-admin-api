@@ -130,15 +130,24 @@ async def list_apps(
         "admin:apps:write",
         errors={
             409: "Key taken (code=app_key_taken, details[0].reason=app_key_taken) "
-            "or origin taken (details[0].reason=origin_taken)"
+            "or origin taken (details[0].reason=origin_taken)",
+            422: "Invalid admin_url (details[0].field=admin_url; reasons: admin_url_invalid, "
+            "admin_url_too_long, admin_url_host_not_in_origins, "
+            "admin_url_loopback_not_allowed)",
         },
     ),
 )
 async def register_app(
-    session: SessionDep, principal: AdminDep, ctx: AuditContextDep, body: AppCreate
+    session: SessionDep,
+    principal: AdminDep,
+    ctx: AuditContextDep,
+    request: Request,
+    body: AppCreate,
 ) -> AppRead:
+    settings: Settings = request.app.state.settings
     svc = AppService(session)
-    return await _app_read_counted(svc, await svc.create(body, actor=principal, ctx=ctx))
+    app = await svc.create(body, actor=principal, ctx=ctx, app_env=settings.app_env)
+    return await _app_read_counted(svc, app)
 
 
 @router.get(
@@ -160,10 +169,14 @@ async def get_app(session: SessionDep, key: str) -> AppRead:
             404: _APP_404,
             409: "Admin app invariant, origin already taken, org_mode in use or while a "
             "super-admin role is designated (reason=super_admin_role_designated), or the role "
-            "to designate has assignments (reason=role_has_assignments)",
+            "to designate has assignments (reason=role_has_assignments), or origins still used by "
+            "admin_url (field=origins, reason=admin_url_origin_in_use)",
             422: "Invalid designation (super_admin_role_id reasons: admin_app_not_allowed, "
             "unknown_role, org_mode_required, system_role, same_as_default_role, "
-            "same_as_org_owner_role, role_has_org_permissions, wildcard_not_allowed)",
+            "same_as_org_owner_role, role_has_org_permissions, wildcard_not_allowed) or "
+            "invalid admin_url (admin_url reasons: admin_url_invalid, admin_url_too_long, "
+            "admin_url_host_not_in_origins, admin_url_loopback_not_allowed, "
+            "admin_app_not_allowed)",
         },
         requires_super="conditional",
         super_when="Changing the admin app or the app's super-admin role designation",

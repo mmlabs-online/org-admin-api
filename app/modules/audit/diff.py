@@ -17,6 +17,7 @@ APP = (
     "join_policy",
     "org_mode",
     "origins",
+    "admin_url",
     "default_role_id",
     "org_owner_role_id",
     "super_admin_role_id",

@@ -140,6 +140,7 @@ Ticket IDs: `USR-XX` for users, identity and authorization (mmlabs Identity, spe
 | ADM-065 | Leave board-only PRs out of the release log changes | MERGED | P3 | — | 0 | 2026-12-06 |
 | ADM-066 | Deployment repo: report deploy results to the release log for admin-pan, stoktok, site, calechip | BACKLOG | P2 | security | 0 | 2026-12-07 |
 | ADM-067 | Landing site: record each release in the release log | BACKLOG | P3 | security | 0 | 2026-12-07 |
+| ADM-068 | Apps: optional `admin_url` on AppCreate / AppUpdate / AppRead | BACKLOG | P2 | db, api, security | 0 | 2026-12-14 |
 | USR-43 | Expose `X-Request-ID` in identity CORS | BACKLOG | P3 | api, auth, security | 0 | 2026-11-30 |
 | USR-44 | Send identity emails as HTML in the mmlabs landing-page style | MERGED | P2 | security | 0 | 2026-12-02 |
 | USR-45 | App credential scope `mail:send` and an introspection endpoint for mail-service | MERGED | P1 | api, auth, security, db | 0 | 2026-12-07 |

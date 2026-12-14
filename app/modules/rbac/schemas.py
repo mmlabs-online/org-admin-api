@@ -58,6 +58,16 @@ class AppCreate(BaseModel):
     join_policy: JoinPolicy = JoinPolicy.OPEN
     org_mode: OrgMode = OrgMode.NONE
     origins: list[str] = Field(default_factory=list, max_length=MAX_ORIGINS)
+    admin_url: str | None = Field(
+        default=None,
+        description=(
+            "Link to the app's own admin UI; absent or null = none. https only, at most 2048 "
+            "characters, no query string; its origin (scheme, host, port) must be one of this "
+            "request's origins. Loopback (http or https) is accepted only outside staging and "
+            "production. Stored normalized: scheme and host lowercased, default port dropped. "
+            "Must not contain credentials or tokens."
+        ),
+    )
 
     @field_validator("origins")
     @classmethod
@@ -66,7 +76,7 @@ class AppCreate(BaseModel):
 
 
 class AppUpdate(BaseModel):
-    """Partial update; `key` is immutable. Null only for the role ids."""
+    """Partial update; `key` is immutable. Null only for the role ids and admin_url."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -85,6 +95,17 @@ class AppUpdate(BaseModel):
         ),
     )
 
+    admin_url: str | None = Field(
+        default=None,
+        description=(
+            "Link to the app's own admin UI: set, or null to clear; absent leaves it unchanged. "
+            "Validated against the resulting origins (its origin must be one of them); https "
+            "only, at most 2048 characters, no query string; loopback only outside staging and "
+            "production; not allowed on the `admin` app. An empty string is refused (use null). "
+            "Must not contain credentials or tokens."
+        ),
+    )
+
     @field_validator("origins")
     @classmethod
     def _origins(cls, value: list[str] | None) -> list[str] | None:
@@ -96,6 +117,7 @@ class AppUpdate(BaseModel):
             "default_role_id",
             "org_owner_role_id",
             "super_admin_role_id",
+            "admin_url",
         }:
             if getattr(self, field) is None:
                 raise ValueError(f"{field} must not be null")
@@ -115,6 +137,16 @@ class AppFields(BaseModel):
     default_role_id: uuid.UUID | None
     org_owner_role_id: uuid.UUID | None = None
     super_admin_role_id: uuid.UUID | None = None
+    admin_url: str | None = Field(
+        default=None,
+        description=(
+            "Link to the app's own admin UI, or null when unset. https only, at most 2048 "
+            "characters, no query string; its origin (scheme, host, port) must be one of the "
+            "app's origins. Loopback (http or https) is accepted only outside staging and "
+            "production. Not allowed on the `admin` app. Stored normalized: scheme and host "
+            "lowercased, default port dropped. Must not contain credentials or tokens."
+        ),
+    )
     created_at: datetime
     updated_at: datetime
 

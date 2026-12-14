@@ -29,6 +29,13 @@ from app.modules.audit.context import AuditContext
 from app.modules.audit.service import AuditLogger
 from app.modules.rbac import repository as rbac_repository
 from app.modules.rbac.actor import SYSTEM_CLI, Actor, actor_user_id, require_super
+from app.modules.rbac.admin_url import (
+    AdminUrl,
+    AdminUrlError,
+    check_admin_url,
+    origin_of,
+    parse_admin_url,
+)
 from app.modules.rbac.authz import is_designated_super_admin_role
 from app.modules.rbac.models import (
     ADMIN_APP_KEY,
@@ -150,6 +157,34 @@ def _register_refusal(
     error: type[ConflictError] | type[UnprocessableError], message: str, field: str, reason: str
 ) -> ConflictError | UnprocessableError:
     return error(message, details=[{"field": field, "reason": reason}])
+
+
+def _parse_admin_url(value: str) -> AdminUrl:
+    try:
+        return parse_admin_url(value)
+    except AdminUrlError as exc:
+        raise _admin_url_refusal(exc) from None
+
+
+def _check_admin_url(url: AdminUrl, origins: Sequence[str], app_env: str) -> None:
+    try:
+        check_admin_url(url, origins, app_env)
+    except AdminUrlError as exc:
+        raise _admin_url_refusal(exc) from None
+
+
+_ADMIN_URL_MESSAGES = {
+    "admin_url_too_long": "Admin URL is too long",
+    "admin_url_host_not_in_origins": "The admin URL's origin must be one of the app's origins",
+    "admin_url_loopback_not_allowed": "Loopback admin URLs are not allowed here",
+}
+
+
+def _admin_url_refusal(exc: AdminUrlError) -> UnprocessableError:
+    return UnprocessableError(
+        _ADMIN_URL_MESSAGES.get(exc.reason, "Invalid admin URL"),
+        details=[{"field": "admin_url", "reason": exc.reason}],
+    )
 
 
 def _origin_taken() -> ConflictError:
@@ -380,9 +415,11 @@ class AppService:
             raise NotFoundError("App not found")
         return app
 
-    async def create(self, data: AppCreate, *, actor: Actor, ctx: AuditContext) -> App:
+    async def create(
+        self, data: AppCreate, *, actor: Actor, ctx: AuditContext, app_env: str
+    ) -> App:
         """No `admin:*` needed: a new app has no admins yet."""
-        app = await self._create(data)
+        app = await self._create(data, app_env=app_env)
         await self.audit.record(
             AuditAction.APP_CREATED,
             actor=actor,
@@ -393,7 +430,12 @@ class AppService:
         )
         return app
 
-    async def _create(self, data: AppCreate) -> App:
+    async def _create(self, data: AppCreate, *, app_env: str) -> App:
+        admin_url: str | None = None
+        if data.admin_url is not None:
+            parsed = _parse_admin_url(data.admin_url)
+            _check_admin_url(parsed, data.origins, app_env)
+            admin_url = parsed.value
         if await self.repo.get_app_by_key(data.key) is not None:
             raise AppKeyTakenError()
         claimed = [o for o in data.origins if not is_loopback_origin(o)]
@@ -407,6 +449,7 @@ class AppService:
                     join_policy=data.join_policy.value,
                     org_mode=data.org_mode.value,
                     origins=data.origins,
+                    admin_url=admin_url,
                 )
             )
         except IntegrityError as exc:  # concurrent insert with the same key
@@ -445,16 +488,26 @@ class AppService:
         app = await _locked_app(self.repo, key)
         before = diff.snapshot(app, diff.APP)
         fields = data.model_fields_set
+        new_url: AdminUrl | None = None
+        if "admin_url" in fields and data.admin_url is not None:
+            new_url = _parse_admin_url(data.admin_url)  # shape errors first
         changes: dict[str, object] = {}
         for field in fields:
             value = getattr(data, field)
             if isinstance(value, StrEnum):
                 value = value.value
+            if field == "admin_url" and new_url is not None:
+                value = new_url.value  # compare normalized: a case variant is a no-op
             if getattr(app, field) != value:
                 changes[field] = value
 
         if app.key == ADMIN_APP_KEY and changes:  # G1; a no-op PATCH needs no admin:*
             require_super(actor)
+        if app.key == ADMIN_APP_KEY and changes.get("admin_url") is not None:
+            raise UnprocessableError(
+                "The admin app has no admin URL",
+                details=[{"field": "admin_url", "reason": "admin_app_not_allowed"}],
+            )
         if app.key == ADMIN_APP_KEY and (
             ("join_policy" in fields and data.join_policy != JoinPolicy.CLOSED)
             or ("default_role_id" in fields and data.default_role_id is not None)
@@ -568,6 +621,23 @@ class AppService:
             claimed = [o for o in origins if not is_loopback_origin(o)]
             if await self.repo.app_keys_holding_origins(claimed, app.key):  # G6
                 raise _origin_taken()
+
+        resulting: list[str] = (
+            list(data.origins or []) if "origins" in changes else list(app.origins)
+        )
+        if new_url is not None and ("admin_url" in changes or "origins" in changes):
+            _check_admin_url(new_url, resulting, app_env)
+        elif (
+            "admin_url" not in fields
+            and "origins" in changes
+            and app.admin_url is not None
+            and origin_of(app.admin_url) not in resulting
+        ):
+            raise ConflictError(
+                "The app's admin_url uses an origin this change removes; set or clear "
+                "admin_url in the same request",
+                details=[{"field": "origins", "reason": "admin_url_origin_in_use"}],
+            )
 
         if not changes:
             return app, before  # no write: updated_at stays unchanged
@@ -767,7 +837,8 @@ class AppService:
                     join_policy=data.join_policy or JoinPolicy.OPEN,
                     org_mode=data.org_mode or OrgMode.NONE,
                     origins=data.origins,
-                )
+                ),
+                app_env=app_env,
             )
             origins_added, origins_removed = sorted(app.origins), []
         else:
