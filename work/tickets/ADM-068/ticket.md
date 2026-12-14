@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | PLANNING |
+| State | BLOCKED |
 | Priority | P2 |
 | Size | M |
 | Areas | db, api, security |
@@ -11,7 +11,7 @@
 | Needs Ming | Answers to spec §8 OQ97–OQ103 (PLAN uses the proposed defaults if unanswered) |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | claude@2026-12-14T02:47:42Z |
+| Claimed by | — |
 | PR | — |
 
 ## Goal
@@ -76,6 +76,11 @@ admin-pan can show an "Open admin panel" link per app without inventing URLs.
 - Manual: `/openapi.json` shows `admin_url` on AppRead/AppCreate/AppUpdate.
 
 ## Notes / answers from Ming
-<Answers to blocking questions and "Plan approved (YYYY-MM-DD)" lines go here.>
+Waiting for Ming: plan approval (High tier)
 
 ## Handoff
+### 2026-12-14 — claude — BLOCKED
+- Agent calls: 4, tokens ~246k total (database-optimizer×1 sonnet 34k, api-platform-engineer×1 sonnet 51k, security-architect×1 opus 57k, planner×1 opus 103k; in/out split not reported)
+- Done: consults (db, api, security) saved; plan.md READY; gate plan-approval (High paths `app/modules/rbac/**`, `migrations/**`) → BLOCKED, M-18 added.
+- In progress / next: Ming confirms C1–C9 in plan.md (notably C3 query strings, C4 `admin` app, C5) and writes "Plan approved (YYYY-MM-DD)"; then `/run ADM-068` implements.
+- Gotchas: run on the session branch `claude/sleepy-thompson-nkfcbf` (environment-mandated), not `ticket/ADM-068`; board row not updated on `main` (this session may push only to its branch). Prepare step (DB) skipped — not needed before the gate.
