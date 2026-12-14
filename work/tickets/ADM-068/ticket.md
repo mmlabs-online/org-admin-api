@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| State | BLOCKED |
+| State | PLANNING |
 | Priority | P2 |
 | Size | M |
 | Areas | db, api, security |
@@ -11,7 +11,7 @@
 | Needs Ming | Answers to spec §8 OQ97–OQ103 (PLAN uses the proposed defaults if unanswered) |
 | Attempts | 0 |
 | Created | 2026-12-14 |
-| Claimed by | — |
+| Claimed by | claude@2026-12-14T02:59:42Z |
 | PR | — |
 
 ## Goal
@@ -77,6 +77,8 @@ admin-pan can show an "Open admin panel" link per app without inventing URLs.
 
 ## Notes / answers from Ming
 Waiting for Ming: plan approval (High tier)
+- 2026-12-14 Ming: C3 (OQ99) — refuse query strings in `admin_url`. C4 (OQ101) — forbid `admin_url` on the `admin` app (422 `admin_app_not_allowed`); C5 is therefore moot. Other assumptions (C1, C2, C6–C9) as proposed.
+- Plan approved (2026-12-14), with the C3/C4 changes above.
 
 ## Handoff
 ### 2026-12-14 — claude — BLOCKED
